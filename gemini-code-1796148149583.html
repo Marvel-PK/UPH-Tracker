@@ -1,0 +1,2704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MES UPH Real-Time Analytics Dashboard</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- SheetJS (XLSX) CDN for Daily Raw Log Import -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbar for sleek industrial UI */
+    ::-webkit-scrollbar { width: 6px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-blue-600 selection:text-white">
+
+  <!-- Toast Notification (Replaces alert) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-2 opacity-0">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-3 text-sm font-medium">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+      <span id="toastMessage">Notification</span>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 text-white border-b border-slate-700/80 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-start sm:items-center gap-3.5">
+          <div class="p-2.5 bg-blue-500/20 border border-blue-400/30 rounded-xl text-blue-400 shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">MES UPH Real-Time Analytics Dashboard</h1>
+              <span id="dataSourceBadge" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">DEFAULT SAMPLE</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-300 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>File: <code id="headerFileName" class="font-mono text-blue-300 bg-slate-800/80 px-1.5 py-0.5 rounded">movelog_insight_2026-11-26-02-40-09.xlsx</code></span>
+              <span class="hidden sm:inline text-slate-500">|</span>
+              <span id="headerDateInfo">Date: <strong class="text-white">2026-11-25</strong> (117,756 logs)</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Import Raw File Button & Formula Badge -->
+        <div class="flex flex-wrap items-center gap-3 self-start lg:self-auto">
+          <input type="file" id="rawFileInput" accept=".xlsx,.xls,.csv" class="hidden" />
+          <button type="button" id="importFileBtn" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg shadow-blue-900/40 border border-blue-400/30 transition cursor-pointer">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            <span>Import MES Log File (.xlsx / .csv)</span>
+          </button>
+
+          <div class="hidden xl:flex bg-slate-800/90 border border-slate-700 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-200 items-center gap-2">
+            <span class="text-amber-400 font-bold">Target:</span>
+            <span id="headerTargetDisplay" class="text-emerald-400 font-bold">585 UPH</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Drag & Drop Overlay -->
+  <div id="dropZoneOverlay" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-6">
+    <div class="bg-white rounded-3xl p-8 max-w-md w-full text-center border-2 border-dashed border-blue-500 shadow-2xl">
+      <div class="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+      </div>
+      <h3 class="text-lg font-extrabold text-slate-900">Drop MES Log File Here</h3>
+      <p class="text-sm text-slate-500 mt-1">Supports <strong>.xlsx, .xls, .csv</strong> exported from MES</p>
+    </div>
+  </div>
+
+  <!-- Loading Spinner Overlay -->
+  <div id="loadingOverlay" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center">
+    <div class="bg-white rounded-2xl px-6 py-5 shadow-xl flex items-center gap-4">
+      <div class="w-6 h-6 border-3 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+      <div class="text-sm font-semibold text-slate-800" id="loadingText">Analyzing MES Log data...</div>
+    </div>
+  </div>
+
+  <!-- Sticky Control Filter Bar -->
+  <section class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
+
+        <!-- 1. ConfigCode Filter (Left/Right L/R & Build Phase) -->
+        <div class="lg:col-span-3 relative" id="configDropdownWrapper">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">1. Config Code (L / R)</label>
+          <button type="button" id="configDropdownBtn" class="w-full flex items-center justify-between bg-indigo-50/70 hover:bg-indigo-100/80 border border-indigo-300 rounded-xl px-3 py-2 text-sm font-semibold text-indigo-950 transition">
+            <span id="configSelectedLabel" class="truncate">All Configs (4)</span>
+            <svg class="w-4 h-4 text-indigo-600 shrink-0 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <!-- ConfigCode Multi-select Dropdown Panel -->
+          <div id="configDropdownMenu" class="hidden absolute left-0 mt-1.5 w-80 sm:w-96 bg-white border border-slate-200 rounded-xl shadow-2xl z-40 p-3">
+            <!-- Quick L / R / All Pills -->
+            <div class="flex flex-wrap items-center gap-1.5 pb-2.5 mb-2 border-b border-slate-100 text-xs">
+              <span class="text-slate-400 font-semibold mr-0.5">Quick select:</span>
+              <button type="button" id="selectAllConfigsBtn" class="px-2 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold transition">All</button>
+              <button type="button" id="selectLeftConfigsBtn" class="px-2 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition">Left Only (-L)</button>
+              <button type="button" id="selectRightConfigsBtn" class="px-2 py-1 rounded-md bg-purple-50 hover:bg-purple-100 text-purple-700 font-semibold transition">Right Only (-R)</button>
+              <button type="button" id="clearAllConfigsBtn" class="ml-auto text-slate-500 hover:text-rose-600 font-medium">Clear</button>
+            </div>
+            <!-- Search inside ConfigCode -->
+            <div class="mb-2">
+              <input type="text" id="configSearchInput" placeholder="Filter Config code (e.g. RAMP, PVT, -L)..." class="w-full bg-slate-50 border border-slate-200 focus:border-indigo-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 outline-none" />
+            </div>
+            <div id="configCheckboxList" class="max-h-60 overflow-y-auto space-y-1 text-xs"></div>
+          </div>
+        </div>
+
+        <!-- 2. Line Filter -->
+        <div class="lg:col-span-2 relative" id="lineDropdownWrapper">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">2. LineName</label>
+          <button type="button" id="lineDropdownBtn" class="w-full flex items-center justify-between bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 transition">
+            <span id="lineSelectedLabel" class="truncate">All Lines (9)</span>
+            <svg class="w-4 h-4 text-slate-500 shrink-0 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <!-- Multi-select Dropdown Panel -->
+          <div id="lineDropdownMenu" class="hidden absolute left-0 mt-1.5 w-72 bg-white border border-slate-200 rounded-xl shadow-xl z-40 p-2.5">
+            <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 text-xs">
+              <button type="button" id="selectAllLinesBtn" class="text-blue-600 hover:text-blue-800 font-semibold">Select All</button>
+              <button type="button" id="clearAllLinesBtn" class="text-slate-500 hover:text-slate-700">Clear</button>
+            </div>
+            <div id="lineCheckboxList" class="max-h-60 overflow-y-auto space-y-1 text-sm"></div>
+          </div>
+        </div>
+
+        <!-- 3. Time Slot Filter (Dynamic) -->
+        <div class="lg:col-span-3">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">3. Hour Slot</label>
+          <div class="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto" id="hourSlotContainer">
+            <!-- Dynamic Hour Pills injected here -->
+          </div>
+        </div>
+
+        <!-- 4. Station Search & Dropdown -->
+        <div class="lg:col-span-2 relative" id="stationDropdownWrapper">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">4. Station</label>
+          <div class="relative flex items-center">
+            <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input type="text" id="stationSearchInput" placeholder="FT040, H612..." class="w-full bg-slate-50 focus:bg-white border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl pl-8 pr-14 py-2 text-sm text-slate-800 outline-none transition" />
+            <button type="button" id="toggleStationPickerBtn" title="Open station list" class="absolute right-1.5 px-2 py-1 text-xs font-medium bg-slate-200/80 hover:bg-slate-300 text-slate-700 rounded-lg transition">
+              Select
+            </button>
+          </div>
+          <!-- Station Quick Multi-Select Popover -->
+          <div id="stationPickerMenu" class="hidden absolute right-0 mt-1.5 w-80 sm:w-96 bg-white border border-slate-200 rounded-xl shadow-2xl z-40 p-3">
+            <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 text-xs">
+              <span class="font-semibold text-slate-600">Select stations (<span id="selectedStationsCount">All</span>)</span>
+              <button type="button" id="clearSelectedStationsBtn" class="text-rose-600 hover:text-rose-800 font-semibold">Clear</button>
+            </div>
+            <!-- Station Group Quick Filter Pills -->
+            <div class="mb-2.5 pb-2 border-b border-slate-100">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Quick select by Group:</div>
+              <div id="stationGroupQuickBtns" class="flex flex-wrap gap-1"></div>
+            </div>
+            <div id="stationCheckboxList" class="max-h-64 overflow-y-auto space-y-2.5 pr-1 text-xs"></div>
+          </div>
+        </div>
+
+        <!-- 5. Target UPH & Pass/Fail Status Filter -->
+        <div class="lg:col-span-2 grid grid-cols-2 gap-1.5">
+          <div>
+            <label for="uphTargetInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Target</label>
+            <input type="number" id="uphTargetInput" value="585" min="1" step="1" class="w-full bg-amber-50/70 focus:bg-white border border-amber-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 rounded-xl px-2.5 py-2 text-sm font-mono font-bold text-slate-900 outline-none transition" />
+          </div>
+          <div>
+            <label for="targetStatusFilter" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Status</label>
+            <select id="targetStatusFilter" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2 py-2 text-xs sm:text-sm font-semibold text-slate-700 outline-none focus:border-blue-500">
+              <option value="all">All</option>
+              <option value="pass">Pass</option>
+              <option value="fail">Fail</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Secondary Advanced Toggles & Actions Bar -->
+      <div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-4">
+          <!-- Outlier Toggle -->
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" id="hideOutliersToggle" class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500">
+            <span class="font-medium text-slate-700">Hide sample / short-run stations <span class="text-slate-400">(&lt; 100 pcs or &lt; 30 mins)</span></span>
+          </label>
+
+          <!-- Group by Line + Station vs Station Only -->
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" id="groupByLineStationToggle" checked class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500">
+            <span class="font-medium text-slate-700">Split stations by Line &amp; ConfigCode</span>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Output Calculation Mode Toggle -->
+          <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button type="button" id="modeLogsBtn" class="px-2.5 py-1 rounded-lg font-semibold bg-white text-blue-700 shadow-xs transition">
+              Total Logs
+            </button>
+            <button type="button" id="modeUniqueBtn" class="px-2.5 py-1 rounded-lg font-semibold text-slate-600 hover:text-slate-900 transition">
+              Unique JobNo
+            </button>
+          </div>
+
+          <!-- Reset & Export Buttons -->
+          <button type="button" id="resetFiltersBtn" class="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl px-3 py-1.5 font-semibold transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span>Reset</span>
+          </button>
+          <button type="button" id="exportCsvBtn" class="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl px-3 py-1.5 font-semibold shadow-xs transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span>Export CSV</span>
+          </button>
+        </div>
+      </div>
+      <!-- Selected Station & Config Tags Display -->
+      <div id="selectedConfigTags" class="hidden mt-2 flex flex-wrap items-center gap-1.5"></div>
+      <div id="selectedStationTags" class="hidden mt-2 flex flex-wrap items-center gap-1.5"></div>
+    </div>
+  </section>
+
+  <!-- Main Dashboard Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 4 KPI Summary Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- KPI 1: Target Pass Rate -->
+      <div class="bg-white rounded-2xl p-5 border border-emerald-200 bg-gradient-to-br from-white to-emerald-50/40 shadow-xs hover:shadow-md transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-800">Target Pass Rate (<span class="kpi-target-val">585</span>)</span>
+          <span class="p-2 bg-emerald-600 text-white rounded-xl">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <h2 id="kpiPassRate" class="text-2xl sm:text-3xl font-extrabold text-emerald-700 font-mono">0.0%</h2>
+          <span id="kpiPassCountBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">0 / 0 Pass</span>
+        </div>
+        <p id="kpiFailCountSub" class="mt-1.5 text-xs text-slate-600">Fail: <strong class="text-rose-600">0</strong> stations</p>
+      </div>
+
+      <!-- KPI 2: Median UPH vs Target -->
+      <div class="bg-white rounded-2xl p-5 border border-blue-200 bg-gradient-to-br from-white to-blue-50/40 shadow-xs hover:shadow-md transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-700">Median UPH</span>
+          <span class="p-2 bg-blue-600 text-white rounded-xl">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <h2 id="kpiMedianUph" class="text-2xl sm:text-3xl font-extrabold text-blue-700 font-mono">0.00</h2>
+          <span id="kpiMedianGapBadge" class="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">-0.00</span>
+        </div>
+        <p id="kpiMeanUphSub" class="mt-1.5 text-xs text-slate-600">Mean UPH: <strong>0.00</strong></p>
+      </div>
+
+      <!-- KPI 3: Total Output -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs hover:shadow-md transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Total Station Output</span>
+          <span class="p-2 bg-slate-100 text-slate-700 rounded-xl">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <h2 id="kpiTotalOutput" class="text-2xl sm:text-3xl font-extrabold text-slate-900 font-mono">0</h2>
+          <span class="text-xs font-medium text-slate-500">pcs</span>
+        </div>
+        <p id="kpiStationCountSub" class="mt-1.5 text-xs text-slate-500">Across 0 displayed stations</p>
+      </div>
+
+      <!-- KPI 4: Top Station -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs hover:shadow-md transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Highest UPH Station</span>
+          <span class="p-2 bg-amber-50 text-amber-600 rounded-xl">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline justify-between gap-2">
+          <h2 id="kpiTopStation" class="text-xl sm:text-2xl font-extrabold text-slate-900 truncate">—</h2>
+          <span id="kpiTopUph" class="text-lg font-bold text-blue-600 font-mono shrink-0">0.00</span>
+        </div>
+        <p id="kpiTopSub" class="mt-1.5 text-xs text-slate-500 truncate">—</p>
+      </div>
+    </section>
+
+    <!-- Bottleneck Radar: Top 10 Lowest UPH Stations -->
+    <section class="bg-white rounded-2xl border border-rose-200/90 shadow-xs overflow-hidden">
+      <div class="px-5 py-4 bg-gradient-to-r from-rose-50/70 via-white to-amber-50/40 border-b border-rose-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="p-2 bg-rose-100 text-rose-600 rounded-xl border border-rose-200/80 shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-base font-extrabold text-slate-900">Top 10 Lowest UPH Stations (Bottleneck Radar)</h3>
+              <span id="bottleneckCountBadge" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-rose-100 text-rose-700 border border-rose-200">0 stations</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Prioritize stations furthest below Target (<span class="kpi-target-val font-semibold text-amber-700">585</span>). Click a card to filter quickly.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-auto">
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 px-3 py-1.5 rounded-xl cursor-pointer select-none hover:bg-slate-50 transition">
+            <input type="checkbox" id="bottleneckExcludeSampleToggle" class="w-3.5 h-3.5 rounded text-rose-600 border-slate-300 focus:ring-rose-500">
+            <span>Skip &lt; 100 pcs / &lt; 30m</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="bottleneckCardsGrid" class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <!-- Top 10 Bottleneck Cards injected via JS -->
+      </div>
+    </section>
+
+    <!-- Upstream Blocking & Downstream UPH Impact Analysis -->
+    <section class="bg-white rounded-2xl border border-amber-200/90 shadow-xs overflow-hidden">
+      <div class="px-5 py-4 bg-gradient-to-r from-amber-50/80 via-white to-rose-50/40 border-b border-amber-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="p-2 bg-amber-100 text-amber-700 rounded-xl border border-amber-200/80 shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-base font-extrabold text-slate-900">Upstream Blocking &amp; Downstream UPH Impact Analysis</h3>
+              <span id="blockingCountBadge" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-800 border border-amber-200">0 blockers</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Identifies upstream bottleneck stations (&lt; Target) along the Process Flow and quantifies their cascade impact on downstream stations.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-auto">
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 px-3 py-1.5 rounded-xl cursor-pointer select-none hover:bg-slate-50 transition">
+            <input type="checkbox" id="blockingExcludeSampleToggle" class="w-3.5 h-3.5 rounded text-amber-600 border-slate-300 focus:ring-amber-500">
+            <span>Skip &lt; 100 pcs / &lt; 30m</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 3 Impact Summary Strip -->
+      <div id="blockingSummaryStrip" class="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 bg-slate-50/60 border-b border-slate-100">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Blocking Chains List -->
+      <div id="blockingChainsContainer" class="p-4 space-y-3">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- 2 Interactive Charts Grid (Full-width FATP Workflow UPH Bar Chart + Hourly Trend Chart) -->
+    <section class="grid grid-cols-12 gap-6">
+      <!-- Chart 1: Full FATP Workflow Bar Chart with Target Line -->
+      <div class="col-span-12 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-base font-bold text-slate-900">Actual UPH vs Target (<span class="kpi-target-val">585</span>) — Full FATP Workflow Trend</h3>
+              <span id="workflowChartCountBadge" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-blue-50 text-blue-700 border border-blue-200">0 stations</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block"></span> Pass (≥ Target)</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block"></span> Fail (&lt; Target)</span>
+              <span class="inline-flex items-center gap-1"><span class="w-4 border-t-2 border-dashed border-amber-500 inline-block"></span> Target Line</span>
+              <span class="text-slate-400">• Scroll horizontally to inspect full FATP workflow</span>
+            </p>
+          </div>
+          <select id="chartSortMode" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500 shrink-0">
+            <option value="flow_order">Sort: Process Flow Order (All FATP)</option>
+            <option value="uph_desc">Sort: Highest UPH</option>
+            <option value="uph_asc">Sort: Lowest UPH</option>
+            <option value="output_desc">Sort: Highest Output</option>
+          </select>
+        </div>
+        <div class="overflow-x-auto pb-2">
+          <div id="stationUphChartScrollInner" class="relative h-[400px] min-w-full">
+            <canvas id="stationUphChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chart 2: Hourly Trend Chart -->
+      <div class="col-span-12 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 flex flex-col">
+        <div class="mb-4">
+          <h3 class="text-base font-bold text-slate-900">Hourly Output &amp; Median UPH Trend</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Compare hourly median UPH against Target (<span class="kpi-target-val">585</span>)</p>
+        </div>
+        <div class="relative h-[340px] w-full">
+          <canvas id="hourlyTrendChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Detailed Interactive Data Table -->
+    <section class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+      <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Station Actual UPH &amp; Target Evaluation Details</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Click column headers to sort. Showing <strong id="tableShowingCount" class="text-slate-700">0</strong> stations.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="toggleShowAllRowsBtn" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition">
+            Show All
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-100/80 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600 select-none">
+              <th class="py-3 px-3 w-12 text-center cursor-pointer hover:bg-slate-200/60 transition" data-sort="flow">
+                <div class="flex items-center justify-center gap-0.5">Step <span class="sort-icon text-blue-600">↑</span></div>
+              </th>
+              <th class="py-3 px-3 cursor-pointer hover:bg-slate-200/60 transition" data-sort="group">
+                <div class="flex items-center gap-1">Group <span class="sort-icon text-slate-400">⇅</span></div>
+              </th>
+              <th class="py-3 px-3 cursor-pointer hover:bg-slate-200/60 transition" data-sort="config">
+                <div class="flex items-center gap-1">ConfigCode <span class="sort-icon text-slate-400">⇅</span></div>
+              </th>
+              <th class="py-3 px-3 cursor-pointer hover:bg-slate-200/60 transition" data-sort="line">
+                <div class="flex items-center gap-1">LineName <span class="sort-icon text-slate-400">⇅</span></div>
+              </th>
+              <th class="py-3 px-3 cursor-pointer hover:bg-slate-200/60 transition" data-sort="station">
+                <div class="flex items-center gap-1">Station <span class="sort-icon text-slate-400">⇅</span></div>
+              </th>
+              <th class="py-3 px-3 text-right cursor-pointer hover:bg-slate-200/60 transition" data-sort="output">
+                <div class="flex items-center justify-end gap-1">Output <span class="sort-icon text-slate-400">⇅</span></div>
+              </th>
+              <th class="py-3 px-3 text-center cursor-pointer hover:bg-slate-200/60 transition" data-sort="firstTime">
+                <div class="flex items-center justify-center gap-1">First Time <span class="sort-icon text-slate-400">⇅</span></div>
+              </th>
+              <th class="py-3 px-3 text-center cursor-pointer hover:bg-slate-200/60 transition" data-sort="lastTime">
+                <div class="flex items-center justify-center gap-1">Last Time <span class="sort-icon text-slate-400">⇅</span></div>
+              </th>
+              <th class="py-3 px-3 text-right cursor-pointer hover:bg-slate-200/60 transition" data-sort="duration">
+                <div class="flex items-center justify-end gap-1">Run Duration <span class="sort-icon text-slate-400">⇅</span></div>
+              </th>
+              <th class="py-3 px-3 text-right cursor-pointer hover:bg-slate-200/60 transition bg-blue-50/50 text-blue-800" data-sort="uph">
+                <div class="flex items-center justify-end gap-1">Actual UPH <span class="sort-icon text-slate-400">⇅</span></div>
+              </th>
+              <th class="py-3 px-3 text-right text-amber-800 bg-amber-50/40">Target</th>
+              <th class="py-3 px-3 text-right cursor-pointer hover:bg-slate-200/60 transition" data-sort="delta">
+                <div class="flex items-center justify-end gap-1">Delta <span class="sort-icon text-slate-400">⇅</span></div>
+              </th>
+              <th class="py-3 px-3 text-center cursor-pointer hover:bg-slate-200/60 transition" data-sort="pass">
+                <div class="flex items-center justify-center gap-1">Result <span class="sort-icon text-slate-400">⇅</span></div>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="uphTableBody" class="divide-y divide-slate-100 text-sm">
+            <!-- Rows injected via JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination Footer -->
+      <div id="paginationFooter" class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
+        <div id="paginationInfo">Page 1 / 1</div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="prevPageBtn" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold transition">Previous</button>
+          <button type="button" id="nextPageBtn" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold transition">Next</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1A. EMBEDDED DEFAULT MES LOG DATASET (FALLBACK WHEN NO NEW FILE IMPORTED)
+    // =========================================================================
+    const DEFAULT_RAW_DATA = [
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H010", h: "05:00", n: 412, u: 412, d: 0, f: 18005, t: 21595 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H010", h: "06:00", n: 425, u: 425, d: 0, f: 21602, t: 25198 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H010", h: "07:00", n: 418, u: 418, d: 0, f: 25204, t: 28792 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H070", h: "05:00", n: 410, u: 410, d: 0, f: 18008, t: 21596 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H070", h: "06:00", n: 422, u: 422, d: 0, f: 21605, t: 25195 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H070", h: "07:00", n: 415, u: 415, d: 0, f: 25201, t: 28798 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H300", h: "05:00", n: 398, u: 398, d: 0, f: 18012, t: 21590 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H300", h: "06:00", n: 405, u: 405, d: 0, f: 21604, t: 25191 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H300", h: "07:00", n: 401, u: 401, d: 0, f: 25209, t: 28789 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H563", h: "05:00", n: 435, u: 435, d: 0, f: 18003, t: 21598 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H563", h: "06:00", n: 440, u: 440, d: 0, f: 21601, t: 25199 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H563", h: "07:00", n: 435, u: 435, d: 0, f: 25202, t: 28791 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H612", h: "05:00", n: 442, u: 442, d: 0, f: 18000, t: 21597 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H612", h: "06:00", n: 445, u: 445, d: 0, f: 21603, t: 25194 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H612", h: "07:00", n: 433, u: 432, d: 0, f: 25200, t: 28767 },
+      { l: "Unassigned (FT/P)", c: "B868M-RAMP_CFG01-FATP-L", s: "FT040-E", h: "05:00", n: 485, u: 485, d: 0, f: 18028, t: 21596 },
+      { l: "Unassigned (FT/P)", c: "B868M-RAMP_CFG01-FATP-L", s: "FT040-E", h: "06:00", n: 492, u: 492, d: 0, f: 21601, t: 25198 },
+      { l: "Unassigned (FT/P)", c: "B868M-RAMP_CFG01-FATP-L", s: "FT040-E", h: "07:00", n: 483, u: 483, d: 0, f: 25204, t: 28794 },
+      { l: "Unassigned (FT/P)", c: "B868M-RAMP_CFG01-FATP-L", s: "FT050", h: "05:00", n: 486, u: 486, d: 0, f: 18002, t: 21599 },
+      { l: "Unassigned (FT/P)", c: "B868M-RAMP_CFG01-FATP-L", s: "FT050", h: "06:00", n: 489, u: 489, d: 0, f: 21600, t: 25197 },
+      { l: "Unassigned (FT/P)", c: "B868M-RAMP_CFG01-FATP-L", s: "FT050", h: "07:00", n: 484, u: 484, d: 0, f: 25203, t: 28795 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H960", h: "05:00", n: 436, u: 436, d: 0, f: 18004, t: 21595 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H960", h: "06:00", n: 438, u: 438, d: 0, f: 21602, t: 25196 },
+      { l: "A03-2FT-01L", c: "B868M-RAMP_CFG01-FATP-L", s: "H960", h: "07:00", n: 432, u: 432, d: 0, f: 25205, t: 28773 },
+      { l: "A02-2FP-01L", c: "Unassigned Config", s: "P-010", h: "07:00", n: 503, u: 503, d: 0, f: 25227, t: 28797 },
+      { l: "B1C-1F-REL01", c: "B868M-PVT_CFG01-FATP-L", s: "ST60", h: "05:00", n: 26, u: 26, d: 0, f: 18865, t: 21815 },
+      { l: "A03-2FT-01R", c: "B868M-RAMP_CFG01-FATP-R", s: "H500", h: "06:00", n: 209, u: 209, d: 0, f: 21610, t: 25180 }
+    ];
+
+    // =========================================================================
+    // 1B. STATION GROUP & PROCESS FLOW ORDER (16 GROUPS FROM "Station group.xlsx")
+    // =========================================================================
+    const STATION_GROUPS_FLOW = [
+          {
+                "group": "Cap",
+                "color": "#0284c7",
+                "badgeClass": "bg-sky-100 text-sky-800 border-sky-200",
+                "stations": [
+                      "C010",
+                      "C061",
+                      "C070",
+                      "C120",
+                      "C090",
+                      "C100",
+                      "C020",
+                      "C030",
+                      "C040",
+                      "C040-1",
+                      "C050",
+                      "C055",
+                      "C210"
+                ]
+          },
+          {
+                "group": "Flex",
+                "color": "#0d9488",
+                "badgeClass": "bg-teal-100 text-teal-800 border-teal-200",
+                "stations": [
+                      "F010",
+                      "F015",
+                      "F020",
+                      "F030",
+                      "F149",
+                      "F145",
+                      "F150",
+                      "F160",
+                      "F170",
+                      "F180",
+                      "F190",
+                      "F185",
+                      "F194",
+                      "F195",
+                      "F200",
+                      "F210",
+                      "F220",
+                      "F225",
+                      "F250",
+                      "H020",
+                      "H047"
+                ]
+          },
+          {
+                "group": "Group 1",
+                "color": "#2563eb",
+                "badgeClass": "bg-blue-100 text-blue-800 border-blue-200",
+                "stations": [
+                      "H040-A",
+                      "H040",
+                      "H050",
+                      "H010",
+                      "H065",
+                      "H070",
+                      "H081",
+                      "H080",
+                      "H087",
+                      "H082",
+                      "H083",
+                      "H125",
+                      "H090",
+                      "H090-1",
+                      "H127",
+                      "H093",
+                      "H095",
+                      "H097",
+                      "H265",
+                      "H280",
+                      "H290",
+                      "H300",
+                      "H310"
+                ]
+          },
+          {
+                "group": "Group 2",
+                "color": "#4f46e5",
+                "badgeClass": "bg-indigo-100 text-indigo-800 border-indigo-200",
+                "stations": [
+                      "H305",
+                      "H008",
+                      "H313",
+                      "H315",
+                      "H318",
+                      "H331",
+                      "H332",
+                      "H332-1",
+                      "H334",
+                      "H335",
+                      "H336",
+                      "H320",
+                      "H330",
+                      "FT005",
+                      "H360",
+                      "H358"
+                ]
+          },
+          {
+                "group": "Group 3",
+                "color": "#7c3aed",
+                "badgeClass": "bg-purple-100 text-purple-800 border-purple-200",
+                "stations": [
+                      "H359",
+                      "H370",
+                      "H370-1",
+                      "H420",
+                      "H420-1",
+                      "H425",
+                      "H430",
+                      "H431",
+                      "H500",
+                      "H500-1",
+                      "H510",
+                      "H510-1",
+                      "H520",
+                      "H530",
+                      "H535"
+                ]
+          },
+          {
+                "group": "Group 4",
+                "color": "#db2777",
+                "badgeClass": "bg-pink-100 text-pink-800 border-pink-200",
+                "stations": [
+                      "H540",
+                      "H547",
+                      "H547A",
+                      "H550",
+                      "H553",
+                      "H615",
+                      "H617",
+                      "H553D",
+                      "H642",
+                      "H645",
+                      "H646",
+                      "H647",
+                      "H561",
+                      "H580",
+                      "H590",
+                      "H593",
+                      "H560",
+                      "H565",
+                      "H593A",
+                      "H565D",
+                      "H565A",
+                      "H565C",
+                      "H563",
+                      "H605",
+                      "H610",
+                      "H612",
+                      "H613",
+                      "H638",
+                      "H640",
+                      "H650",
+                      "H655",
+                      "H656",
+                      "H657",
+                      "H715",
+                      "H720",
+                      "H730",
+                      "H740",
+                      "H745",
+                      "H659",
+                      "H660",
+                      "H660-1",
+                      "H670",
+                      "H680",
+                      "H770",
+                      "H773",
+                      "H775",
+                      "H776",
+                      "H776-1",
+                      "H778",
+                      "H781",
+                      "H782",
+                      "H785",
+                      "H790",
+                      "H792",
+                      "H795",
+                      "H796",
+                      "H797",
+                      "H797-1",
+                      "H797A",
+                      "H798",
+                      "H799",
+                      "H801"
+                ]
+          },
+          {
+                "group": "Group 5",
+                "color": "#ea580c",
+                "badgeClass": "bg-orange-100 text-orange-800 border-orange-200",
+                "stations": [
+                      "FT010",
+                      "H800",
+                      "H810",
+                      "H820",
+                      "H830",
+                      "H835",
+                      "H840",
+                      "H850",
+                      "H860",
+                      "H865",
+                      "H870",
+                      "H880",
+                      "H880-1",
+                      "H880-3",
+                      "H900A",
+                      "H910",
+                      "H910-1"
+                ]
+          },
+          {
+                "group": "Group 6",
+                "color": "#059669",
+                "badgeClass": "bg-emerald-100 text-emerald-800 border-emerald-200",
+                "stations": [
+                      "H930-2",
+                      "FT030",
+                      "FT040",
+                      "FT050",
+                      "FT080",
+                      "FT090",
+                      "FT091",
+                      "FT060",
+                      "FT092",
+                      "FT073",
+                      "FT075",
+                      "FT110",
+                      "FT120",
+                      "H936",
+                      "H920",
+                      "H940",
+                      "H940-1",
+                      "H940-3",
+                      "H950",
+                      "H960",
+                      "H970"
+                ]
+          }
+    ];
+
+    const STATION_META_MAP = new Map();
+    let globalFlowIdx = 1;
+    STATION_GROUPS_FLOW.forEach(g => {
+      g.stations.forEach(st => {
+        STATION_META_MAP.set(st.toUpperCase(), {
+          group: g.group,
+          badgeClass: g.badgeClass,
+          flowIndex: globalFlowIdx++
+        });
+      });
+    });
+
+    function getStationMeta(stationName) {
+      const upper = String(stationName || "").trim().toUpperCase();
+      const normalized = upper.replace(/-E$/, "");
+      return STATION_META_MAP.get(upper) || STATION_META_MAP.get(normalized) || {
+        group: "Other",
+        badgeClass: "bg-slate-100 text-slate-700 border-slate-200",
+        flowIndex: 9999
+      };
+    }
+
+    // =========================================================================
+    // 2. DYNAMIC STATE MANAGEMENT
+    // =========================================================================
+    let activeDataset = [...DEFAULT_RAW_DATA];
+    let ALL_CONFIGS = [];
+    let ALL_LINES = [];
+    let ALL_STATIONS = [];
+    let ALL_HOURS = [];
+
+    const LINE_PALETTE = ["#2563eb", "#059669", "#7c3aed", "#d97706", "#db2777", "#0891b2", "#4f46e5", "#ea580c", "#64748b", "#0d9488", "#9333ea"];
+    const LINE_COLORS = {};
+
+    const state = {
+      selectedConfigs: new Set(),
+      configSearch: "",
+      selectedLines: new Set(),
+      selectedHours: new Set(),
+      stationSearch: "",
+      selectedStations: new Set(),
+      uphTarget: 585,
+      targetStatusFilter: "all", // "all" | "pass" | "fail"
+      hideOutliers: false,
+      bottleneckExcludeSample: false,
+      blockingExcludeSample: false,
+      groupByLineStation: true,
+      outputMode: "logs", // "logs" or "unique"
+      chartSortMode: "flow_order",
+      tableSort: { col: "flow", dir: "asc" },
+      currentPage: 1,
+      rowsPerPage: 25,
+      showAllRows: false
+    };
+
+    let stationChartInstance = null;
+    let hourlyChartInstance = null;
+    let currentAggregatedRows = [];
+
+    // =========================================================================
+    // 2B. WORKING TIME CALCULATION HELPER (> 4h -> minus 0.75h)
+    // =========================================================================
+    function computeEffectiveDurationHours(durationSec) {
+      if (durationSec === null || durationSec === undefined || isNaN(durationSec) || durationSec <= 0) {
+        return 0;
+      }
+      const rawHours = durationSec / 3600;
+      return rawHours > 4 ? Math.max(0, rawHours - 0.75) : rawHours;
+    }
+
+    // =========================================================================
+    // 3. FILE PARSER ENGINE (SHEETJS - EXCEL / CSV WITH CONFIGCODE)
+    // =========================================================================
+    function parseTimestampValue(rawVal) {
+      if (rawVal === null || rawVal === undefined || rawVal === "") return null;
+
+      // Case 1: Excel Serial Date Number (e.g. 46352.208333)
+      if (typeof rawVal === "number" && !isNaN(rawVal)) {
+        const totalSecondsInDay = Math.round((rawVal - Math.floor(rawVal)) * 86400);
+        const utcDays = Math.floor(rawVal - 25569);
+        const dateObj = new Date(utcDays * 86400 * 1000);
+        const dateStr = !isNaN(dateObj.getTime()) ? dateObj.toISOString().slice(0, 10) : "Unknown";
+        const hour = Math.floor(totalSecondsInDay / 3600) % 24;
+        const hourSlot = `${String(hour).padStart(2, "0")}:00`;
+        return { seconds: totalSecondsInDay, hourSlot, dateStr };
+      }
+
+      // Case 2: Date Object
+      if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
+        const h = rawVal.getHours();
+        const m = rawVal.getMinutes();
+        const s = rawVal.getSeconds();
+        const dateStr = `${rawVal.getFullYear()}-${String(rawVal.getMonth() + 1).padStart(2, "0")}-${String(rawVal.getDate()).padStart(2, "0")}`;
+        return {
+          seconds: h * 3600 + m * 60 + s,
+          hourSlot: `${String(h).padStart(2, "0")}:00`,
+          dateStr
+        };
+      }
+
+      // Case 3: String Timestamp ("2026-11-25 07:59:58" or "2026/11/25 07:59:58.123")
+      const str = String(rawVal).trim();
+      const timeMatch = str.match(/(\d{1,2}):(\d{2}):(\d{2})/);
+      if (timeMatch) {
+        const h = parseInt(timeMatch[1], 10);
+        const m = parseInt(timeMatch[2], 10);
+        const s = parseInt(timeMatch[3], 10);
+        const dateMatch = str.match(/(\d{4}[-/]\d{1,2}[-/]\d{1,2})/);
+        return {
+          seconds: h * 3600 + m * 60 + s,
+          hourSlot: `${String(h).padStart(2, "0")}:00`,
+          dateStr: dateMatch ? dateMatch[1].replace(/\//g, "-") : "Unknown"
+        };
+      }
+      return null;
+    }
+
+    function processUploadedWorkbook(workbook, fileName) {
+      // Pick "MoveLog" sheet if exists, else first sheet
+      const targetSheetName = workbook.SheetNames.find(n => n.toLowerCase().includes("movelog")) || workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[targetSheetName];
+      const rawRows = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+
+      if (!rawRows || rawRows.length === 0) {
+        throw new Error("The file contains no data or has an invalid format!");
+      }
+
+      // Detect column keys dynamically (case-insensitive)
+      const sampleKeys = Object.keys(rawRows[0]);
+      const findKey = (candidates) => sampleKeys.find(k => candidates.includes(k.trim().toLowerCase()));
+
+      const colStation = findKey(["station", "stationname", "congdoan", "step", "op"]);
+      const colLine = findKey(["linename", "line", "prodline"]);
+      const colConfig = findKey(["configcode", "config", "cfgcode", "cfg", "modelconfig"]);
+      const colTime = findKey(["transfertime", "scantime", "time", "createdate", "datetime", "timestamp"]);
+      const colJob = findKey(["jobno", "sn", "serialnumber", "barcode", "unitid", "panelid"]);
+      const colDefect = findKey(["defectflag", "defect", "failflag", "isdefect"]);
+
+      if (!colStation || !colTime) {
+        throw new Error("Could not find 'station' or 'TransferTime' column in the MES Log file!");
+      }
+
+      // Pre-aggregate raw rows into compact buckets: (Line || ConfigCode || Station || HourSlot)
+      const bucketMap = new Map();
+      const uniqueDates = new Set();
+      let validLogCount = 0;
+
+      for (let i = 0; i < rawRows.length; i++) {
+        const r = rawRows[i];
+        const station = String(r[colStation] ?? "").trim();
+        if (!station) continue;
+
+        const parsedTime = parseTimestampValue(r[colTime]);
+        if (!parsedTime) continue;
+
+        const rawLine = colLine ? String(r[colLine] ?? "").trim() : "";
+        const line = rawLine || "Unassigned (FT/P)";
+        const rawConfig = colConfig ? String(r[colConfig] ?? "").trim() : "";
+        const config = rawConfig || "Unassigned Config";
+        const jobNo = colJob ? String(r[colJob] ?? "").trim() : "";
+        const defectVal = colDefect ? Number(r[colDefect]) : 0;
+        const isDefect = !isNaN(defectVal) && defectVal > 0 ? 1 : 0;
+
+        if (parsedTime.dateStr !== "Unknown") uniqueDates.add(parsedTime.dateStr);
+        validLogCount++;
+
+        const key = `${line}||${config}||${station}||${parsedTime.hourSlot}`;
+        let bucket = bucketMap.get(key);
+        if (!bucket) {
+          bucket = {
+            l: line,
+            c: config,
+            s: station,
+            h: parsedTime.hourSlot,
+            n: 0,
+            jobs: new Set(),
+            d: 0,
+            f: parsedTime.seconds,
+            t: parsedTime.seconds
+          };
+          bucketMap.set(key, bucket);
+        }
+
+        bucket.n += 1;
+        if (jobNo) bucket.jobs.add(jobNo);
+        bucket.d += isDefect;
+        if (parsedTime.seconds < bucket.f) bucket.f = parsedTime.seconds;
+        if (parsedTime.seconds > bucket.t) bucket.t = parsedTime.seconds;
+      }
+
+      if (bucketMap.size === 0) {
+        throw new Error("No valid timestamp rows could be extracted from the file!");
+      }
+
+      const compactRecords = [];
+      for (const b of bucketMap.values()) {
+        compactRecords.push({
+          l: b.l,
+          c: b.c,
+          s: b.s,
+          h: b.h,
+          n: b.n,
+          u: b.jobs.size > 0 ? b.jobs.size : b.n,
+          d: b.d,
+          f: b.f,
+          t: b.t
+        });
+      }
+
+      // Load into dashboard
+      activeDataset = compactRecords;
+      initializeMetadataFromDataset(true);
+
+      // Update Header Metadata
+      const badge = document.getElementById("dataSourceBadge");
+      badge.textContent = "IMPORTED FILE";
+      badge.className = "px-2 py-0.5 text-xs font-semibold rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/40";
+
+      document.getElementById("headerFileName").textContent = fileName;
+      const dateLabel = uniqueDates.size > 0 ? [...uniqueDates].sort().join(", ") : "N/A";
+      document.getElementById("headerDateInfo").innerHTML = `Date: <strong class="text-white">${dateLabel}</strong> (${validLogCount.toLocaleString("en-US")} logs)`;
+
+      refreshDashboard();
+      showToast(`Imported ${validLogCount.toLocaleString()} log rows from "${fileName}"!`);
+    }
+
+    function handleFileUpload(file) {
+      if (!file) return;
+      const loadingOverlay = document.getElementById("loadingOverlay");
+      document.getElementById("loadingText").textContent = `Reading file "${file.name}"...`;
+      loadingOverlay.classList.remove("hidden");
+
+      setTimeout(() => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: "array", cellDates: true });
+            processUploadedWorkbook(workbook, file.name);
+          } catch (err) {
+            console.error(err);
+            showToast(`File read error: ${err.message}`);
+          } finally {
+            loadingOverlay.classList.add("hidden");
+          }
+        };
+        reader.onerror = () => {
+          loadingOverlay.classList.add("hidden");
+          showToast("Unable to read this file. Please try again!");
+        };
+        reader.readAsArrayBuffer(file);
+      }, 60);
+    }
+
+    // =========================================================================
+    // 4. INITIALIZE DIMENSIONS & DYNAMIC HOUR PILLS
+    // =========================================================================
+    function initializeMetadataFromDataset(resetSelections = true) {
+      ALL_CONFIGS = [...new Set(activeDataset.map(d => d.c || "Unassigned Config"))].sort();
+      ALL_LINES = [...new Set(activeDataset.map(d => d.l))].sort();
+      ALL_STATIONS = [...new Set(activeDataset.map(d => d.s))].sort((a, b) => {
+        const fa = getStationMeta(a).flowIndex;
+        const fb = getStationMeta(b).flowIndex;
+        return fa !== fb ? fa - fb : a.localeCompare(b);
+      });
+      ALL_HOURS = [...new Set(activeDataset.map(d => d.h))].sort();
+
+      ALL_LINES.forEach((line, idx) => {
+        if (!LINE_COLORS[line]) {
+          LINE_COLORS[line] = LINE_PALETTE[idx % LINE_PALETTE.length];
+        }
+      });
+
+      if (resetSelections) {
+        state.selectedConfigs = new Set(ALL_CONFIGS);
+        state.configSearch = "";
+        state.selectedLines = new Set(ALL_LINES);
+        state.selectedHours = new Set(ALL_HOURS);
+        state.selectedStations.clear();
+        state.stationSearch = "";
+        state.currentPage = 1;
+        document.getElementById("configSearchInput").value = "";
+        document.getElementById("stationSearchInput").value = "";
+      }
+
+      renderConfigCheckboxes();
+      renderSelectedConfigTags();
+      renderLineCheckboxes();
+      renderHourSlotPills();
+      renderStationCheckboxes();
+      renderSelectedStationTags();
+    }
+
+    function renderHourSlotPills() {
+      const container = document.getElementById("hourSlotContainer");
+      container.innerHTML = ALL_HOURS.map(hour => {
+        const isActive = state.selectedHours.has(hour);
+        const endHour = hour.slice(0, 2);
+        const activeClasses = isActive
+          ? "active bg-blue-600 text-white border-blue-600 shadow-xs"
+          : "bg-slate-50 text-slate-600 border-slate-300 hover:bg-slate-100";
+        return `
+          <button type="button" data-hour="${hour}" class="hour-pill ${activeClasses} border rounded-xl py-1.5 px-2.5 text-xs font-semibold text-center transition">
+            ${hour}–${endHour}:59
+          </button>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".hour-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const hour = btn.getAttribute("data-hour");
+          if (state.selectedHours.has(hour)) {
+            if (state.selectedHours.size === 1) {
+              showToast("At least 1 hour slot must remain selected!");
+              return;
+            }
+            state.selectedHours.delete(hour);
+          } else {
+            state.selectedHours.add(hour);
+          }
+          state.currentPage = 1;
+          renderHourSlotPills();
+          refreshDashboard();
+        });
+      });
+    }
+
+    // =========================================================================
+    // 5. UTILITY FUNCTIONS
+    // =========================================================================
+    function formatSecondsToTime(sec) {
+      if (sec === null || sec === undefined || isNaN(sec)) return "—";
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function formatDuration(sec, effectiveHours = null) {
+      if (sec <= 0) return "0s (1 sample)";
+      const hrs = sec / 3600;
+      const mins = Math.floor(sec / 60);
+      const remSec = sec % 60;
+      if (effectiveHours !== null && hrs > 4) {
+        return `${effectiveHours.toFixed(3)}h <span class="text-[10px] text-amber-700 font-semibold">(${hrs.toFixed(2)}h - 0.75h)</span>`;
+      }
+      return `${hrs.toFixed(3)}h (${mins}m ${remSec}s)`;
+    }
+
+    function computeMedian(values) {
+      if (!values.length) return 0;
+      const sorted = [...values].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 !== 0
+        ? sorted[mid]
+        : (sorted[mid - 1] + sorted[mid]) / 2;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      document.getElementById("toastMessage").textContent = msg;
+      toast.classList.remove("hidden");
+      requestAnimationFrame(() => {
+        toast.classList.remove("translate-y-2", "opacity-0");
+      });
+      setTimeout(() => {
+        toast.classList.add("translate-y-2", "opacity-0");
+        setTimeout(() => toast.classList.add("hidden"), 300);
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 6. CORE UPH & TARGET (585) AGGREGATION ENGINE
+    // =========================================================================
+    const EXCLUDED_STATION_PATTERNS = ["H850-1", "CS", "F01", "F02", "F03"];
+    const RESTORED_STATIONS = new Set(["F010", "F020", "F030"]);
+
+    function isExcludedStation(stationName) {
+      const upper = String(stationName || "").trim().toUpperCase();
+      if (!upper) return false;
+      if (RESTORED_STATIONS.has(upper)) return false;
+      return EXCLUDED_STATION_PATTERNS.some(pattern => {
+        if (pattern === "H850-1") return upper === pattern;
+        return upper.includes(pattern);
+      });
+    }
+
+    function aggregateStationMetrics() {
+      const query = state.stationSearch.trim().toLowerCase();
+      const target = state.uphTarget;
+
+      // Step 1: Filter raw records by Excluded Stations, ConfigCode, Line, Hour, and Station
+      const filteredRaw = activeDataset.filter(row => {
+        if (isExcludedStation(row.s)) return false;
+        const cfg = row.c || "Unassigned Config";
+        if (!state.selectedConfigs.has(cfg)) return false;
+        if (!state.selectedLines.has(row.l)) return false;
+        if (!state.selectedHours.has(row.h)) return false;
+        if (state.selectedStations.size > 0 && !state.selectedStations.has(row.s)) return false;
+        if (query && !row.s.toLowerCase().includes(query) && !row.l.toLowerCase().includes(query) && !cfg.toLowerCase().includes(query)) return false;
+        return true;
+      });
+
+      // Step 2: Group by (Line + ConfigCode + Station) or (Station only)
+      const map = new Map();
+      for (const row of filteredRaw) {
+        const cfg = row.c || "Unassigned Config";
+        const key = state.groupByLineStation ? `${row.l}||${cfg}||${row.s}` : row.s;
+        if (!map.has(key)) {
+          map.set(key, {
+            line: state.groupByLineStation ? row.l : new Set([row.l]),
+            config: state.groupByLineStation ? cfg : new Set([cfg]),
+            station: row.s,
+            logs: 0,
+            uniqueJobs: 0,
+            defects: 0,
+            firstTime: row.f,
+            lastTime: row.t
+          });
+        }
+        const entry = map.get(key);
+        if (!state.groupByLineStation) {
+          entry.line.add(row.l);
+          entry.config.add(cfg);
+        }
+        entry.logs += row.n;
+        entry.uniqueJobs += row.u;
+        entry.defects += row.d;
+        if (row.f < entry.firstTime) entry.firstTime = row.f;
+        if (row.t > entry.lastTime) entry.lastTime = row.t;
+      }
+
+      // Step 3: Calculate UPH (subtracting 0.75h if working duration > 4h) and compare with Target = 585
+      let results = [];
+      for (const item of map.values()) {
+        const lineStr = state.groupByLineStation
+          ? item.line
+          : (item.line.size === 1 ? [...item.line][0] : `Multiple Lines (${[...item.line].join(", ")})`);
+
+        const configStr = state.groupByLineStation
+          ? item.config
+          : (item.config.size === 1 ? [...item.config][0] : `Multiple Configs (${item.config.size})`);
+
+        const output = state.outputMode === "unique" ? item.uniqueJobs : item.logs;
+        const durationSec = item.lastTime - item.firstTime;
+        const rawDurationHours = durationSec / 3600;
+        const effectiveDurationHours = computeEffectiveDurationHours(durationSec);
+        const actualUph = (durationSec > 0 && effectiveDurationHours > 0) ? (output / effectiveDurationHours) : null;
+
+        // Outlier filtering: < 100 products OR < 30 minutes (1800s)
+        const isOutlier = durationSec === 0 || output < 100 || durationSec < 1800;
+        if (state.hideOutliers && isOutlier) {
+          continue;
+        }
+
+        // Target Evaluation: Đạt (>= target) vs Không đạt (< target)
+        const isPass = actualUph !== null && actualUph >= target;
+        const delta = actualUph !== null ? (actualUph - target) : null;
+        const deltaPct = (actualUph !== null && target > 0) ? ((actualUph - target) / target) * 100 : null;
+
+        // Target Status Filter
+        if (state.targetStatusFilter === "pass" && !isPass) continue;
+        if (state.targetStatusFilter === "fail" && isPass) continue;
+
+        const stMeta = getStationMeta(item.station);
+
+        results.push({
+          line: lineStr,
+          rawLine: state.groupByLineStation ? item.line : (item.line.size === 1 ? [...item.line][0] : "Nhiều Line"),
+          config: configStr,
+          station: item.station,
+          group: stMeta.group,
+          groupBadgeClass: stMeta.badgeClass,
+          flowIndex: stMeta.flowIndex,
+          output,
+          logs: item.logs,
+          uniqueJobs: item.uniqueJobs,
+          defects: item.defects,
+          firstTime: item.firstTime,
+          lastTime: item.lastTime,
+          durationSec,
+          rawDurationHours,
+          durationHours: effectiveDurationHours,
+          uph: actualUph,
+          target,
+          delta,
+          deltaPct,
+          isPass,
+          isOutlier
+        });
+      }
+
+      return results;
+    }
+
+    // =========================================================================
+    // 7. UPDATE KPI CARDS
+    // =========================================================================
+    function updateKPIs(rows) {
+      const target = state.uphTarget;
+      document.querySelectorAll(".kpi-target-val").forEach(el => el.textContent = target);
+      document.getElementById("headerTargetDisplay").textContent = `${target} UPH`;
+
+      const totalStations = rows.length;
+      const passCount = rows.filter(r => r.isPass).length;
+      const failCount = totalStations - passCount;
+      const passRate = totalStations > 0 ? (passCount / totalStations) * 100 : 0;
+
+      document.getElementById("kpiPassRate").textContent = `${passRate.toFixed(1)}%`;
+      document.getElementById("kpiPassCountBadge").textContent = `${passCount} / ${totalStations} Pass`;
+      document.getElementById("kpiFailCountSub").innerHTML = `Fail (&lt; ${target}): <strong class="text-rose-600">${failCount}</strong> stations`;
+
+      const totalOutput = rows.reduce((sum, r) => sum + r.output, 0);
+      const validUphRows = rows.filter(r => r.uph !== null && isFinite(r.uph));
+      const uphValues = validUphRows.map(r => r.uph);
+
+      const medianUph = computeMedian(uphValues);
+      const meanUph = uphValues.length ? uphValues.reduce((a, b) => a + b, 0) / uphValues.length : 0;
+      const medianGap = medianUph - target;
+
+      document.getElementById("kpiMedianUph").textContent = medianUph.toFixed(2);
+      const gapBadge = document.getElementById("kpiMedianGapBadge");
+      gapBadge.textContent = `${medianGap >= 0 ? "+" : ""}${medianGap.toFixed(1)}`;
+      gapBadge.className = medianGap >= 0
+        ? "text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700"
+        : "text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700";
+
+      document.getElementById("kpiMeanUphSub").innerHTML = `Mean UPH: <strong>${meanUph.toFixed(2)}</strong>`;
+
+      document.getElementById("kpiTotalOutput").textContent = totalOutput.toLocaleString("en-US");
+      document.getElementById("kpiStationCountSub").textContent = `Across ${totalStations} stations (${state.selectedHours.size} hour slots)`;
+
+      if (validUphRows.length > 0) {
+        const sortedByUph = [...validUphRows].sort((a, b) => b.uph - a.uph);
+        const top = sortedByUph[0];
+        document.getElementById("kpiTopStation").textContent = top.station;
+        document.getElementById("kpiTopUph").textContent = top.uph.toFixed(2);
+        document.getElementById("kpiTopUph").className = top.isPass
+          ? "text-lg font-bold text-emerald-600 font-mono shrink-0"
+          : "text-lg font-bold text-rose-600 font-mono shrink-0";
+        document.getElementById("kpiTopSub").textContent = `${top.isPass ? "Pass" : "Fail"} • ${top.rawLine} (${top.output.toLocaleString()} pcs)`;
+      } else {
+        document.getElementById("kpiTopStation").textContent = "—";
+        document.getElementById("kpiTopUph").textContent = "0.00";
+        document.getElementById("kpiTopSub").textContent = "No matching data";
+      }
+    }
+
+    // =========================================================================
+    // 7B. RENDER TOP 10 LOWEST UPH STATIONS (BOTTLENECK RADAR)
+    // =========================================================================
+    function renderBottleneckTop10(rows) {
+      const grid = document.getElementById("bottleneckCardsGrid");
+      const badge = document.getElementById("bottleneckCountBadge");
+      const target = state.uphTarget;
+
+      // Filter valid UPH rows; optionally exclude tiny sample/short-run stations (<100 pcs or <1800s)
+      const candidates = rows.filter(r => {
+        if (r.uph === null || !isFinite(r.uph)) return false;
+        if (state.bottleneckExcludeSample && r.isOutlier) return false;
+        return true;
+      });
+
+      const lowest10 = [...candidates]
+        .sort((a, b) => a.uph - b.uph)
+        .slice(0, 10);
+
+      badge.textContent = `${lowest10.length} stations`;
+
+      if (lowest10.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-8 text-center text-xs text-slate-400">
+            No valid stations available for Bottleneck ranking with current filters.
+          </div>
+        `;
+        return;
+      }
+
+      const maxUphInList = Math.max(target, ...lowest10.map(r => r.uph));
+
+      grid.innerHTML = lowest10.map((item, idx) => {
+        const rank = idx + 1;
+        const pctOfTarget = Math.max(0, Math.min(100, (item.uph / maxUphInList) * 100));
+        const gap = item.uph - target;
+        const isCritical = item.uph < target * 0.5;
+        const cardBorder = item.isPass
+          ? "border-emerald-200 hover:border-emerald-400 bg-emerald-50/20"
+          : isCritical
+            ? "border-rose-300 hover:border-rose-500 bg-rose-50/30"
+            : "border-amber-200 hover:border-amber-400 bg-white";
+
+        const rankBadgeClass = rank <= 3
+          ? "bg-rose-600 text-white"
+          : item.isPass
+            ? "bg-emerald-600 text-white"
+            : "bg-slate-800 text-white";
+
+        const uphColorClass = item.isPass ? "text-emerald-700" : "text-rose-600";
+        const barColorClass = item.isPass ? "bg-emerald-500" : isCritical ? "bg-rose-500" : "bg-amber-500";
+        const gapText = gap >= 0 ? `+${gap.toFixed(1)} vs Target` : `${gap.toFixed(1)} vs Target`;
+        const gapClass = gap >= 0 ? "text-emerald-700 bg-emerald-100/80" : "text-rose-700 bg-rose-100/80";
+
+        return `
+          <div role="button" tabindex="0" data-focus-station="${item.station}" title="Click to filter station ${item.station}"
+            class="bottleneck-card group rounded-xl border ${cardBorder} p-3.5 shadow-2xs hover:shadow-md transition cursor-pointer flex flex-col justify-between gap-2.5">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-5 h-5 rounded-md ${rankBadgeClass} text-[11px] font-extrabold font-mono flex items-center justify-center">#${rank}</span>
+                  <span class="font-mono font-extrabold text-sm text-slate-900 group-hover:text-blue-600 transition">${item.station}</span>
+                </span>
+                <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${gapClass}">${gapText}</span>
+              </div>
+
+              <div class="mt-2 flex items-baseline justify-between gap-1">
+                <span class="text-xl font-extrabold font-mono ${uphColorClass}">${item.uph.toFixed(2)}</span>
+                <span class="text-[11px] font-mono text-slate-500">${item.output.toLocaleString("en-US")} pcs</span>
+              </div>
+
+              <!-- Progress bar relative to Target / max in top 10 -->
+              <div class="mt-2 w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${barColorClass} rounded-full transition-all duration-300" style="width: ${pctOfTarget.toFixed(1)}%"></div>
+              </div>
+            </div>
+
+            <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 gap-1">
+              <span class="truncate font-medium text-slate-600" title="${item.rawLine}">${item.rawLine}</span>
+              <span class="font-mono shrink-0">${(item.durationHours * 60).toFixed(0)}m</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Click a bottleneck card to focus/filter that station quickly
+      grid.querySelectorAll(".bottleneck-card").forEach(card => {
+        const triggerFocus = () => {
+          const st = card.getAttribute("data-focus-station");
+          if (!st) return;
+          if (state.selectedStations.size === 1 && state.selectedStations.has(st)) {
+            state.selectedStations.clear();
+            showToast(`Cleared single-station focus on ${st}`);
+          } else {
+            state.selectedStations = new Set([st]);
+            showToast(`Focusing on bottleneck station: ${st}`);
+          }
+          state.currentPage = 1;
+          renderSelectedStationTags();
+          renderStationCheckboxes();
+          refreshDashboard();
+        };
+        card.addEventListener("click", triggerFocus);
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            triggerFocus();
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // 7C. UPSTREAM BLOCKING & DOWNSTREAM UPH IMPACT ANALYSIS
+    // =========================================================================
+    function renderBlockingAnalysis(rows) {
+      const summaryEl = document.getElementById("blockingSummaryStrip");
+      const listEl = document.getElementById("blockingChainsContainer");
+      const badgeEl = document.getElementById("blockingCountBadge");
+      const target = state.uphTarget;
+
+      const candidates = rows.filter(r => {
+        if (r.uph === null || !isFinite(r.uph)) return false;
+        if (state.blockingExcludeSample && r.isOutlier) return false;
+        return true;
+      });
+
+      // Sort strictly by Process Flow order (Step #1 -> #188)
+      const flowOrdered = [...candidates].sort((a, b) => {
+        if (a.flowIndex !== b.flowIndex) return a.flowIndex - b.flowIndex;
+        return a.station.localeCompare(b.station);
+      });
+
+      const blockers = [];
+      for (let i = 0; i < flowOrdered.length; i++) {
+        const up = flowOrdered[i];
+        if (up.isPass) continue; // Only stations below Target can act as a UPH blocker
+
+        // Find downstream stations in the same Line/Config (when split) or overall flow
+        const downstream = [];
+        for (let j = i + 1; j < flowOrdered.length; j++) {
+          const dn = flowOrdered[j];
+          if (state.groupByLineStation && (dn.rawLine !== up.rawLine || dn.config !== up.config)) {
+            continue;
+          }
+          // Downstream station is impacted if it is also below Target or its UPH is constrained near/below upstream blocker
+          if (!dn.isPass || dn.uph <= up.uph * 1.15) {
+            downstream.push(dn);
+          }
+        }
+
+        const uphGap = Math.max(0, target - up.uph);
+        const affectedBelowTarget = downstream.filter(d => !d.isPass);
+        // Starvation / lag indicator: downstream started later than upstream
+        const avgStartLagSec = downstream.length > 0
+          ? downstream.reduce((acc, d) => acc + Math.max(0, d.firstTime - up.firstTime), 0) / downstream.length
+          : 0;
+
+        // Impact score prioritizes earliest/deepest bottlenecks that drag down downstream stations
+        const impactScore = uphGap * (1 + affectedBelowTarget.length * 0.45);
+
+        blockers.push({
+          blocker: up,
+          downstream,
+          affectedBelowTarget,
+          uphGap,
+          avgStartLagMin: Math.round(avgStartLagSec / 60),
+          impactScore
+        });
+      }
+
+      // Sort blockers by impactScore descending (most severe cascade first)
+      blockers.sort((a, b) => b.impactScore - a.impactScore);
+
+      badgeEl.textContent = `${blockers.length} blockers`;
+
+      if (blockers.length === 0) {
+        summaryEl.innerHTML = `
+          <div class="col-span-full flex items-center gap-3 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 text-emerald-800 text-xs font-semibold">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <span>No upstream blocking detected — all stations in the current Process Flow meet Target (${target} UPH).</span>
+          </div>
+        `;
+        listEl.innerHTML = "";
+        return;
+      }
+
+      const topBlocker = blockers[0];
+      const totalUniqueDownstream = new Set();
+      blockers.forEach(b => b.affectedBelowTarget.forEach(d => totalUniqueDownstream.add(d.station)));
+      const avgDownstreamUph = topBlocker.downstream.length > 0
+        ? topBlocker.downstream.reduce((s, d) => s + d.uph, 0) / topBlocker.downstream.length
+        : topBlocker.blocker.uph;
+
+      summaryEl.innerHTML = `
+        <div class="bg-white rounded-xl border border-rose-200 p-3.5 shadow-2xs">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-rose-700">#1 Critical Blocker</div>
+          <div class="mt-1 flex items-baseline justify-between gap-2">
+            <span class="font-mono text-lg font-extrabold text-slate-900">${topBlocker.blocker.station}</span>
+            <span class="font-mono text-sm font-bold text-rose-600">${topBlocker.blocker.uph.toFixed(1)} UPH</span>
+          </div>
+          <div class="mt-1 text-[11px] text-slate-500">
+            Step #${topBlocker.blocker.flowIndex < 9999 ? topBlocker.blocker.flowIndex : "?"} • ${topBlocker.blocker.group} • <span class="text-rose-600 font-semibold">-${topBlocker.uphGap.toFixed(1)} vs Target</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-amber-200 p-3.5 shadow-2xs">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Downstream Cascade Impact</div>
+          <div class="mt-1 flex items-baseline justify-between gap-2">
+            <span class="font-mono text-lg font-extrabold text-slate-900">${totalUniqueDownstream.size} stations</span>
+            <span class="font-mono text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Avg ${avgDownstreamUph.toFixed(1)} UPH</span>
+          </div>
+          <div class="mt-1 text-[11px] text-slate-500">
+            Downstream stations running below Target (${target}) after upstream block
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-emerald-200 p-3.5 shadow-2xs">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">UPH Recovery Potential</div>
+          <div class="mt-1 flex items-baseline justify-between gap-2">
+            <span class="font-mono text-lg font-extrabold text-emerald-700">+${topBlocker.uphGap.toFixed(1)} UPH</span>
+            <span class="text-xs font-semibold text-slate-600">at ${topBlocker.blocker.station}</span>
+          </div>
+          <div class="mt-1 text-[11px] text-slate-500">
+            Unlocks flow to ${topBlocker.downstream.length} downstream station(s)
+          </div>
+        </div>
+      `;
+
+      // Render top 6 blocking chains
+      const topChains = blockers.slice(0, 6);
+      listEl.innerHTML = topChains.map((item, idx) => {
+        const b = item.blocker;
+        const stepNum = b.flowIndex < 9999 ? `#${b.flowIndex}` : "—";
+        const chainStations = [b.station, ...item.downstream.map(d => d.station)];
+        const uniqueChain = [...new Set(chainStations)];
+
+        const downstreamChips = item.downstream.slice(0, 8).map(d => {
+          const dStep = d.flowIndex < 9999 ? `#${d.flowIndex}` : "";
+          const chipClass = d.isPass
+            ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+            : "bg-rose-50 text-rose-800 border-rose-200";
+          return `
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-mono ${chipClass}">
+              <span class="text-slate-400">${dStep}</span>
+              <span class="font-bold">${d.station}</span>
+              <span>(${d.uph.toFixed(0)})</span>
+            </span>
+          `;
+        }).join("");
+
+        const moreCount = item.downstream.length > 8 ? `<span class="text-[11px] text-slate-500 font-semibold">+${item.downstream.length - 8} more</span>` : "";
+
+        return `
+          <div class="rounded-xl border border-slate-200 hover:border-amber-300 bg-slate-50/40 p-3.5 transition">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="w-6 h-6 rounded-lg bg-rose-600 text-white text-xs font-extrabold font-mono flex items-center justify-center shrink-0">#${idx + 1}</span>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${b.groupBadgeClass}">${b.group}</span>
+                <span class="font-mono text-xs text-slate-500 font-bold">${stepNum}</span>
+                <span class="font-mono text-sm font-extrabold text-slate-900">${b.station}</span>
+                <span class="text-xs font-mono font-bold text-rose-600 bg-rose-100/80 px-2 py-0.5 rounded-md">${b.uph.toFixed(1)} UPH (-${item.uphGap.toFixed(1)})</span>
+                <span class="text-xs text-slate-500 font-medium">${b.rawLine} • ${b.output.toLocaleString("en-US")} pcs</span>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                ${item.avgStartLagMin > 0 ? `<span class="text-[11px] font-mono text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">Wait lag: ~${item.avgStartLagMin}m</span>` : ""}
+                <button type="button" data-filter-chain='${JSON.stringify(uniqueChain)}' class="filter-chain-btn px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer">
+                  Track Chain (${uniqueChain.length})
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-2.5 pt-2.5 border-t border-slate-200/70 flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] font-bold text-slate-600 mr-1">
+                ${item.downstream.length > 0 ? `Impacts ${item.downstream.length} downstream:` : "End-of-flow bottleneck (no downstream stations in filter)"}
+              </span>
+              ${downstreamChips}
+              ${moreCount}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll(".filter-chain-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          try {
+            const chain = JSON.parse(btn.getAttribute("data-filter-chain"));
+            state.selectedStations = new Set(chain);
+            state.chartSortMode = "flow_order";
+            document.getElementById("chartSortMode").value = "flow_order";
+            state.currentPage = 1;
+            renderSelectedStationTags();
+            renderStationCheckboxes();
+            refreshDashboard();
+            showToast(`Tracking blocking chain: ${chain[0]} → ${chain.length - 1} downstream stations`);
+          } catch (err) {
+            console.error(err);
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // 8. UPDATE CHARTS (CHART.JS WITH TARGET 585 REFERENCE LINE, FULL FATP WORKFLOW & BAR VALUE LABELS)
+    // =========================================================================
+    const uphBarValueLabelsPlugin = {
+      id: "uphBarValueLabels",
+      afterDatasetsDraw(chart) {
+        const { ctx } = chart;
+        // Dataset index 1 is the "Actual UPH" bar dataset
+        const barDatasetIndex = chart.data.datasets.findIndex(ds => ds.type === "bar");
+        if (barDatasetIndex === -1) return;
+
+        const meta = chart.getDatasetMeta(barDatasetIndex);
+        if (!meta || meta.hidden) return;
+
+        const values = chart.data.datasets[barDatasetIndex].data;
+        ctx.save();
+        ctx.font = "700 10px 'JetBrains Mono', monospace";
+        ctx.fillStyle = "#0f172a"; // Black / near-black text
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+
+        meta.data.forEach((barElement, index) => {
+          const val = values[index];
+          if (val === null || val === undefined || isNaN(val)) return;
+          const labelText = Math.round(val).toString();
+          ctx.fillText(labelText, barElement.x, barElement.y - 4);
+        });
+
+        ctx.restore();
+      }
+    };
+
+    function updateCharts(rows) {
+      const target = state.uphTarget;
+      const validRows = rows.filter(r => r.uph !== null);
+      let sortedForChart = [...validRows];
+
+      if (state.chartSortMode === "flow_order") {
+        sortedForChart.sort((a, b) => {
+          if (a.flowIndex !== b.flowIndex) return a.flowIndex - b.flowIndex;
+          return a.station.localeCompare(b.station);
+        });
+      } else if (state.chartSortMode === "uph_desc") {
+        sortedForChart.sort((a, b) => b.uph - a.uph);
+      } else if (state.chartSortMode === "uph_asc") {
+        sortedForChart.sort((a, b) => a.uph - b.uph);
+      } else if (state.chartSortMode === "output_desc") {
+        sortedForChart.sort((a, b) => b.output - a.output);
+      }
+
+      // Show ALL stations in workflow when sorted by flow_order; otherwise top 40
+      const displayChartRows = state.chartSortMode === "flow_order"
+        ? sortedForChart
+        : sortedForChart.slice(0, 40);
+
+      const countBadge = document.getElementById("workflowChartCountBadge");
+      if (countBadge) {
+        countBadge.textContent = `${displayChartRows.length} / ${validRows.length} stations`;
+      }
+
+      // Expand chart container width dynamically so every station & UPH label in FATP workflow is legible
+      const scrollInner = document.getElementById("stationUphChartScrollInner");
+      if (scrollInner) {
+        const minPxPerStation = 38;
+        const desiredWidth = Math.max(1150, displayChartRows.length * minPxPerStation);
+        scrollInner.style.width = `${desiredWidth}px`;
+      }
+
+      const labels1 = displayChartRows.map(r => r.flowIndex < 9999 ? `#${r.flowIndex} ${r.station}` : r.station);
+      const data1 = displayChartRows.map(r => Number(r.uph.toFixed(2)));
+      // Color code: Emerald (#10b981) if Pass (>= target), Rose (#f43f5e) if Fail (< target)
+      const bgColors1 = displayChartRows.map(r => r.isPass ? "#10b981" : "#f43f5e");
+      const targetLineData1 = displayChartRows.map(() => target);
+
+      const ctx1 = document.getElementById("stationUphChart").getContext("2d");
+      if (stationChartInstance) stationChartInstance.destroy();
+
+      const maxBarVal = data1.length ? Math.max(...data1) : 0;
+
+      stationChartInstance = new Chart(ctx1, {
+        type: "bar",
+        plugins: [uphBarValueLabelsPlugin],
+        data: {
+          labels: labels1,
+          datasets: [
+            {
+              type: "line",
+              label: `Target (${target} UPH)`,
+              data: targetLineData1,
+              borderColor: "#f59e0b",
+              backgroundColor: "#f59e0b",
+              borderWidth: 2.5,
+              borderDash: [6, 4],
+              pointRadius: 0,
+              pointHoverRadius: 0,
+              fill: false,
+              order: 1
+            },
+            {
+              type: "bar",
+              label: "Actual UPH",
+              data: data1,
+              backgroundColor: bgColors1,
+              borderRadius: 5,
+              maxBarThickness: 28,
+              order: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: {
+            padding: {
+              top: 22
+            }
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "#0f172a",
+              padding: 12,
+              titleFont: { family: "Inter", size: 13, weight: "bold" },
+              bodyFont: { family: "JetBrains Mono", size: 12 },
+              filter: (item) => item.datasetIndex === 1,
+              callbacks: {
+                title: (items) => {
+                  const idx = items[0].dataIndex;
+                  const item = displayChartRows[idx];
+                  const stepTxt = item.flowIndex < 9999 ? `Step #${item.flowIndex} • ` : "";
+                  return `[${item.group}] ${stepTxt}Station: ${item.station} (${item.rawLine})`;
+                },
+                label: (ctx) => {
+                  const item = displayChartRows[ctx.dataIndex];
+                  const sign = item.delta >= 0 ? "+" : "";
+                  const hrsNote = item.rawDurationHours > 4
+                    ? `${item.durationHours.toFixed(2)}h (raw ${item.rawDurationHours.toFixed(2)}h - 0.75h)`
+                    : `${item.durationHours.toFixed(2)}h`;
+                  return [
+                    ` Status     : ${item.isPass ? "PASS ✅" : "FAIL ❌"}`,
+                    ` Actual UPH : ${item.uph.toFixed(2)} pcs/h`,
+                    ` Target UPH : ${item.target} pcs/h (${sign}${item.delta.toFixed(1)})`,
+                    ` Output     : ${item.output.toLocaleString()} pcs`,
+                    ` Eff. Time  : ${hrsNote}`,
+                    ` Time Window: ${formatSecondsToTime(item.firstTime)} → ${formatSecondsToTime(item.lastTime)}`
+                  ];
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                autoSkip: false,
+                font: { family: "JetBrains Mono", size: 10 },
+                color: "#475569",
+                maxRotation: 55,
+                minRotation: 45
+              }
+            },
+            y: {
+              beginAtZero: true,
+              suggestedMax: Math.max(target * 1.15, maxBarVal * 1.1),
+              grid: { color: "#f1f5f9" },
+              ticks: { font: { family: "JetBrains Mono", size: 11 }, color: "#64748b" },
+              title: { display: true, text: "UPH (Units / Hour)", font: { size: 11, weight: "bold" }, color: "#475569" }
+            }
+          }
+        }
+      });
+
+      // --- Chart 2: Hourly Trend ---
+      const query = state.stationSearch.trim().toLowerCase();
+      const hourlyStats = ALL_HOURS.map(hour => {
+        const hourRows = activeDataset.filter(r => {
+          if (isExcludedStation(r.s)) return false;
+          const cfg = r.c || "Unassigned Config";
+          if (r.h !== hour) return false;
+          if (!state.selectedConfigs.has(cfg)) return false;
+          if (!state.selectedLines.has(r.l)) return false;
+          if (state.selectedStations.size > 0 && !state.selectedStations.has(r.s)) return false;
+          if (query && !r.s.toLowerCase().includes(query) && !r.l.toLowerCase().includes(query) && !cfg.toLowerCase().includes(query)) return false;
+          const out = state.outputMode === "unique" ? r.u : r.n;
+          const dur = r.t - r.f;
+          if (state.hideOutliers && (out < 100 || dur < 1800)) return false;
+          return true;
+        });
+
+        let totalOut = 0;
+        const uphs = [];
+        for (const r of hourRows) {
+          const out = state.outputMode === "unique" ? r.u : r.n;
+          const dur = r.t - r.f;
+          const effHrs = computeEffectiveDurationHours(dur);
+          totalOut += out;
+          if (dur > 0 && effHrs > 0) uphs.push(out / effHrs);
+        }
+
+        return {
+          hour,
+          totalOut,
+          medianUph: computeMedian(uphs),
+          isSelected: state.selectedHours.has(hour)
+        };
+      });
+
+      const ctx2 = document.getElementById("hourlyTrendChart").getContext("2d");
+      if (hourlyChartInstance) hourlyChartInstance.destroy();
+
+      hourlyChartInstance = new Chart(ctx2, {
+        type: "bar",
+        data: {
+          labels: hourlyStats.map(h => `${h.hour}-${h.hour.slice(0, 2)}:59`),
+          datasets: [
+            {
+              type: "line",
+              label: `Target (${target})`,
+              data: hourlyStats.map(() => target),
+              borderColor: "#f59e0b",
+              borderWidth: 2,
+              borderDash: [5, 4],
+              pointRadius: 0,
+              yAxisID: "y1"
+            },
+            {
+              type: "line",
+              label: "Median UPH",
+              data: hourlyStats.map(h => Number(h.medianUph.toFixed(2))),
+              borderColor: "#2563eb",
+              backgroundColor: "#2563eb",
+              borderWidth: 3,
+              pointRadius: 5,
+              tension: 0.25,
+              yAxisID: "y1"
+            },
+            {
+              type: "bar",
+              label: "Output (pcs)",
+              data: hourlyStats.map(h => h.totalOut),
+              backgroundColor: hourlyStats.map(h => h.isSelected ? "rgba(16, 185, 129, 0.72)" : "rgba(203, 213, 225, 0.45)"),
+              borderRadius: 8,
+              maxBarThickness: 44,
+              yAxisID: "y"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: {
+              position: "top",
+              labels: { font: { family: "Inter", size: 11, weight: "600" }, usePointStyle: true }
+            },
+            tooltip: {
+              backgroundColor: "#0f172a",
+              padding: 12,
+              bodyFont: { family: "JetBrains Mono", size: 12 }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { font: { family: "JetBrains Mono", size: 11, weight: "600" }, color: "#334155" }
+            },
+            y: {
+              type: "linear",
+              position: "left",
+              beginAtZero: true,
+              grid: { color: "#f1f5f9" },
+              ticks: { font: { family: "JetBrains Mono", size: 11 }, color: "#059669" },
+              title: { display: true, text: "Total Output (pcs)", font: { size: 11, weight: "bold" }, color: "#059669" }
+            },
+            y1: {
+              type: "linear",
+              position: "right",
+              beginAtZero: true,
+              suggestedMax: Math.max(target * 1.15, ...hourlyStats.map(h => h.medianUph)),
+              grid: { drawOnChartArea: false },
+              ticks: { font: { family: "JetBrains Mono", size: 11 }, color: "#2563eb" },
+              title: { display: true, text: "UPH", font: { size: 11, weight: "bold" }, color: "#2563eb" }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 9. RENDER DATA TABLE & PAGINATION
+    // =========================================================================
+    function sortRows(rows) {
+      const { col, dir } = state.tableSort;
+      const mult = dir === "asc" ? 1 : -1;
+
+      return [...rows].sort((a, b) => {
+        if (col === "flow") {
+          if (a.flowIndex !== b.flowIndex) return (a.flowIndex - b.flowIndex) * mult;
+          return a.station.localeCompare(b.station) * mult;
+        }
+        if (col === "group") {
+          if (a.group !== b.group) return a.group.localeCompare(b.group) * mult;
+          return (a.flowIndex - b.flowIndex) * mult;
+        }
+        if (col === "config") return a.config.localeCompare(b.config) * mult;
+        if (col === "line") return a.line.localeCompare(b.line) * mult;
+        if (col === "station") return a.station.localeCompare(b.station) * mult;
+        if (col === "output") return (a.output - b.output) * mult;
+        if (col === "firstTime") return (a.firstTime - b.firstTime) * mult;
+        if (col === "lastTime") return (a.lastTime - b.lastTime) * mult;
+        if (col === "duration") return (a.durationHours - b.durationHours) * mult;
+        if (col === "uph" || col === "delta") {
+          const valA = a.uph === null ? -999999 : a.uph;
+          const valB = b.uph === null ? -999999 : b.uph;
+          return (valA - valB) * mult;
+        }
+        if (col === "pass") {
+          return ((a.isPass ? 1 : 0) - (b.isPass ? 1 : 0)) * mult;
+        }
+        return 0;
+      });
+    }
+
+    function getConfigSideBadge(cfg) {
+      const upper = cfg.toUpperCase();
+      if (upper.endsWith("-L") || upper.includes("-L-") || upper.includes("_L")) {
+        return `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[10px]">L</span>`;
+      }
+      if (upper.endsWith("-R") || upper.includes("-R-") || upper.includes("_R")) {
+        return `<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-bold text-[10px]">R</span>`;
+      }
+      return "";
+    }
+
+    function renderTable(rows) {
+      const sorted = sortRows(rows);
+      currentAggregatedRows = sorted;
+
+      const tbody = document.getElementById("uphTableBody");
+      document.getElementById("tableShowingCount").textContent = sorted.length;
+
+      if (sorted.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="13" class="py-12 text-center text-slate-400">
+              <p class="font-semibold text-slate-600">No stations match the current filters.</p>
+              <p class="text-xs mt-1">Try selecting more ConfigCodes, Lines, Hour Slots, or click Reset.</p>
+            </td>
+          </tr>
+        `;
+        document.getElementById("paginationInfo").textContent = "0 results";
+        document.getElementById("prevPageBtn").disabled = true;
+        document.getElementById("nextPageBtn").disabled = true;
+        return;
+      }
+
+      const totalPages = state.showAllRows ? 1 : Math.ceil(sorted.length / state.rowsPerPage);
+      if (state.currentPage > totalPages) state.currentPage = totalPages;
+
+      const startIdx = state.showAllRows ? 0 : (state.currentPage - 1) * state.rowsPerPage;
+      const endIdx = state.showAllRows ? sorted.length : startIdx + state.rowsPerPage;
+      const pageRows = sorted.slice(startIdx, endIdx);
+
+      tbody.innerHTML = pageRows.map((row, idx) => {
+        const stepNum = row.flowIndex < 9999 ? row.flowIndex : (startIdx + idx + 1);
+        const badgeColor = LINE_COLORS[row.rawLine] || "#475569";
+        const sideTag = getConfigSideBadge(row.config);
+
+        const uphDisplay = row.uph !== null
+          ? `<span class="font-extrabold font-mono ${row.isPass ? 'text-emerald-700' : 'text-rose-600'}">${row.uph.toFixed(2)}</span>`
+          : `<span class="text-xs font-mono text-slate-400">N/A (1 sample)</span>`;
+
+        const deltaDisplay = row.delta !== null
+          ? `<span class="font-mono text-xs font-bold ${row.delta >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${row.delta >= 0 ? '+' : ''}${row.delta.toFixed(1)} (${row.deltaPct >= 0 ? '+' : ''}${row.deltaPct.toFixed(1)}%)</span>`
+          : `<span class="text-xs text-slate-400">—</span>`;
+
+        const resultBadge = row.uph === null
+          ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">1 sample</span>`
+          : row.isPass
+            ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">✓ Pass</span>`
+            : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">✕ Fail</span>`;
+
+        return `
+          <tr class="hover:bg-blue-50/40 transition">
+            <td class="py-3 px-3 text-center font-mono text-xs text-slate-500 font-bold">#${stepNum}</td>
+            <td class="py-3 px-3">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${row.groupBadgeClass}">
+                ${row.group}
+              </span>
+            </td>
+            <td class="py-3 px-3">
+              <div class="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold px-2 py-1 rounded-lg bg-indigo-50/80 text-indigo-950 border border-indigo-200/80">
+                ${sideTag}
+                <span>${row.config}</span>
+              </div>
+            </td>
+            <td class="py-3 px-3">
+              <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80">
+                <span class="w-2 h-2 rounded-full" style="background-color: ${badgeColor}"></span>
+                ${row.line}
+              </span>
+            </td>
+            <td class="py-3 px-3 font-mono font-bold text-slate-900">
+              ${row.station}
+              ${row.isOutlier ? '<span class="ml-1 text-[10px] font-sans font-semibold px-1.5 py-0.5 rounded bg-purple-100 text-purple-700">Short Run</span>' : ''}
+            </td>
+            <td class="py-3 px-3 text-right font-mono font-semibold text-slate-800">${row.output.toLocaleString("en-US")}</td>
+            <td class="py-3 px-3 text-center font-mono text-xs text-slate-600">${formatSecondsToTime(row.firstTime)}</td>
+            <td class="py-3 px-3 text-center font-mono text-xs text-slate-600">${formatSecondsToTime(row.lastTime)}</td>
+            <td class="py-3 px-3 text-right font-mono text-xs text-slate-600">${formatDuration(row.durationSec, row.durationHours)}</td>
+            <td class="py-3 px-3 text-right bg-blue-50/20">${uphDisplay}</td>
+            <td class="py-3 px-3 text-right font-mono text-xs font-semibold text-amber-800 bg-amber-50/20">${row.target}</td>
+            <td class="py-3 px-3 text-right">${deltaDisplay}</td>
+            <td class="py-3 px-3 text-center">${resultBadge}</td>
+          </tr>
+        `;
+      }).join("");
+
+      document.getElementById("paginationInfo").textContent = state.showAllRows
+        ? `Showing all ${sorted.length} stations`
+        : `Showing ${startIdx + 1}–${Math.min(endIdx, sorted.length)} of ${sorted.length} stations (Page ${state.currentPage}/${totalPages})`;
+
+      document.getElementById("prevPageBtn").disabled = state.showAllRows || state.currentPage <= 1;
+      document.getElementById("nextPageBtn").disabled = state.showAllRows || state.currentPage >= totalPages;
+    }
+
+    // =========================================================================
+    // 10. RENDER FILTER CONTROLS (CONFIGCODE, LINE & STATION PICKERS)
+    // =========================================================================
+    function renderConfigCheckboxes() {
+      const container = document.getElementById("configCheckboxList");
+      const searchQ = state.configSearch.trim().toLowerCase();
+
+      // Calculate total logs per ConfigCode for quick reference
+      const countMap = new Map();
+      activeDataset.forEach(d => {
+        const cfg = d.c || "Unassigned Config";
+        countMap.set(cfg, (countMap.get(cfg) || 0) + d.n);
+      });
+
+      const filteredConfigs = ALL_CONFIGS.filter(c => !searchQ || c.toLowerCase().includes(searchQ));
+
+      container.innerHTML = filteredConfigs.map(cfg => {
+        const checked = state.selectedConfigs.has(cfg) ? "checked" : "";
+        const sideTag = getConfigSideBadge(cfg);
+        const totalLogs = (countMap.get(cfg) || 0).toLocaleString("en-US");
+        return `
+          <label class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-indigo-50/60 cursor-pointer select-none">
+            <div class="flex items-center gap-2 min-w-0">
+              <input type="checkbox" value="${cfg}" ${checked} class="config-checkbox w-4 h-4 rounded text-indigo-600 border-slate-300 focus:ring-indigo-500 shrink-0">
+              ${sideTag}
+              <span class="font-mono text-slate-800 font-medium truncate" title="${cfg}">${cfg}</span>
+            </div>
+            <span class="font-mono text-[11px] text-slate-400 shrink-0">${totalLogs}</span>
+          </label>
+        `;
+      }).join("") || `<div class="py-3 text-center text-slate-400">No matching ConfigCode found</div>`;
+
+      const label = document.getElementById("configSelectedLabel");
+      if (state.selectedConfigs.size === ALL_CONFIGS.length) {
+        label.textContent = `All Configs (${ALL_CONFIGS.length})`;
+      } else if (state.selectedConfigs.size === 0) {
+        label.textContent = "No Config selected";
+      } else if (state.selectedConfigs.size === 1) {
+        label.textContent = [...state.selectedConfigs][0];
+      } else {
+        label.textContent = `${state.selectedConfigs.size}/${ALL_CONFIGS.length} Configs selected`;
+      }
+
+      document.querySelectorAll(".config-checkbox").forEach(cb => {
+        cb.addEventListener("change", (e) => {
+          if (e.target.checked) state.selectedConfigs.add(e.target.value);
+          else state.selectedConfigs.delete(e.target.value);
+          state.currentPage = 1;
+          renderConfigCheckboxes();
+          renderSelectedConfigTags();
+          renderStationCheckboxes();
+          refreshDashboard();
+        });
+      });
+    }
+
+    function renderSelectedConfigTags() {
+      const container = document.getElementById("selectedConfigTags");
+      if (state.selectedConfigs.size === 0 || state.selectedConfigs.size === ALL_CONFIGS.length) {
+        container.classList.add("hidden");
+        container.innerHTML = "";
+        return;
+      }
+      container.classList.remove("hidden");
+      container.innerHTML = `<span class="text-slate-500 font-semibold mr-1">Filtered ConfigCodes:</span>` +
+        [...state.selectedConfigs].map(cfg => `
+          <span class="inline-flex items-center gap-1 bg-indigo-100 text-indigo-900 font-mono font-semibold px-2 py-0.5 rounded-lg text-xs">
+            ${getConfigSideBadge(cfg)}
+            <span>${cfg}</span>
+            <button type="button" data-remove-cfg="${cfg}" class="hover:text-indigo-950 font-bold ml-0.5">&times;</button>
+          </span>
+        `).join("");
+
+      container.querySelectorAll("[data-remove-cfg]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.selectedConfigs.delete(btn.getAttribute("data-remove-cfg"));
+          state.currentPage = 1;
+          renderConfigCheckboxes();
+          renderSelectedConfigTags();
+          renderStationCheckboxes();
+          refreshDashboard();
+        });
+      });
+    }
+
+    function renderLineCheckboxes() {
+      const container = document.getElementById("lineCheckboxList");
+      container.innerHTML = ALL_LINES.map(line => {
+        const checked = state.selectedLines.has(line) ? "checked" : "";
+        const color = LINE_COLORS[line] || "#64748b";
+        return `
+          <label class="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer select-none">
+            <input type="checkbox" value="${line}" ${checked} class="line-checkbox w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color}"></span>
+            <span class="text-slate-700 font-medium truncate">${line}</span>
+          </label>
+        `;
+      }).join("");
+
+      const label = document.getElementById("lineSelectedLabel");
+      if (state.selectedLines.size === ALL_LINES.length) {
+        label.textContent = `All Lines (${ALL_LINES.length})`;
+      } else if (state.selectedLines.size === 0) {
+        label.textContent = "No Line selected";
+      } else if (state.selectedLines.size === 1) {
+        label.textContent = [...state.selectedLines][0];
+      } else {
+        label.textContent = `${state.selectedLines.size}/${ALL_LINES.length} Lines selected`;
+      }
+
+      document.querySelectorAll(".line-checkbox").forEach(cb => {
+        cb.addEventListener("change", (e) => {
+          if (e.target.checked) state.selectedLines.add(e.target.value);
+          else state.selectedLines.delete(e.target.value);
+          state.currentPage = 1;
+          renderLineCheckboxes();
+          renderStationCheckboxes();
+          refreshDashboard();
+        });
+      });
+    }
+
+    function renderStationCheckboxes() {
+      const availableStations = [...new Set(
+        activeDataset
+          .filter(d => !isExcludedStation(d.s) && state.selectedLines.has(d.l) && state.selectedConfigs.has(d.c || "Unassigned Config"))
+          .map(d => d.s)
+      )].sort((a, b) => {
+        const fa = getStationMeta(a).flowIndex;
+        const fb = getStationMeta(b).flowIndex;
+        return fa !== fb ? fa - fb : a.localeCompare(b);
+      });
+
+      // Group available stations by Group (Cap, Flex, Group 1..6, Other) in Process Flow order
+      const groupedStationsMap = new Map();
+      STATION_GROUPS_FLOW.forEach(g => groupedStationsMap.set(g.group, { badgeClass: g.badgeClass, stations: [] }));
+      groupedStationsMap.set("Other", { badgeClass: "bg-slate-100 text-slate-700 border-slate-200", stations: [] });
+
+      availableStations.forEach(st => {
+        const meta = getStationMeta(st);
+        if (!groupedStationsMap.has(meta.group)) {
+          groupedStationsMap.set(meta.group, { badgeClass: meta.badgeClass, stations: [] });
+        }
+        groupedStationsMap.get(meta.group).stations.push(st);
+      });
+
+      const groupContainer = document.getElementById("stationGroupQuickBtns");
+      if (groupContainer) {
+        const activeGroups = [...groupedStationsMap.entries()].filter(([, info]) => info.stations.length > 0);
+        groupContainer.innerHTML = activeGroups.map(([grpName, info]) => {
+          const allSelected = info.stations.every(s => state.selectedStations.has(s));
+          const activeStyle = allSelected
+            ? "ring-2 ring-blue-500 font-extrabold shadow-2xs"
+            : "opacity-85 hover:opacity-100";
+          return `
+            <button type="button" data-select-group="${grpName}" class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${info.badgeClass} ${activeStyle} transition">
+              ${grpName} (${info.stations.length})
+            </button>
+          `;
+        }).join("");
+
+        groupContainer.querySelectorAll("[data-select-group]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const grpName = btn.getAttribute("data-select-group");
+            const info = groupedStationsMap.get(grpName);
+            if (!info || info.stations.length === 0) return;
+            const grpStations = info.stations;
+            const allAlreadySelected = grpStations.every(s => state.selectedStations.has(s));
+
+            if (allAlreadySelected) {
+              grpStations.forEach(s => state.selectedStations.delete(s));
+              showToast(`Deselected ${grpName}`);
+            } else {
+              grpStations.forEach(s => state.selectedStations.add(s));
+              showToast(`Selected all ${grpStations.length} stations in ${grpName}`);
+            }
+            state.currentPage = 1;
+            renderSelectedStationTags();
+            renderStationCheckboxes();
+            refreshDashboard();
+          });
+        });
+      }
+
+      const container = document.getElementById("stationCheckboxList");
+      const groupSectionsHtml = [];
+      groupedStationsMap.forEach((info, grpName) => {
+        if (info.stations.length === 0) return;
+        const itemsHtml = info.stations.map(st => {
+          const checked = state.selectedStations.has(st) ? "checked" : "";
+          const meta = getStationMeta(st);
+          const stepLabel = meta.flowIndex < 9999 ? `#${meta.flowIndex}` : "";
+          return `
+            <label class="flex items-center justify-between gap-1 px-2 py-1 rounded-md hover:bg-slate-100 cursor-pointer select-none border border-transparent hover:border-slate-200">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <input type="checkbox" value="${st}" ${checked} class="station-checkbox w-3.5 h-3.5 rounded text-blue-600 border-slate-300 shrink-0">
+                <span class="font-mono text-slate-800 font-medium truncate">${st}</span>
+              </div>
+              ${stepLabel ? `<span class="text-[10px] font-mono text-slate-400 shrink-0">${stepLabel}</span>` : ""}
+            </label>
+          `;
+        }).join("");
+
+        groupSectionsHtml.push(`
+          <div class="rounded-lg border border-slate-200/80 bg-slate-50/50 p-1.5">
+            <div class="flex items-center justify-between px-1.5 pb-1 mb-1 border-b border-slate-200/70">
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-1.5 py-0.5 rounded border ${info.badgeClass}">
+                ${grpName}
+              </span>
+              <span class="text-[10px] font-mono text-slate-500">${info.stations.length} stations</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1">
+              ${itemsHtml}
+            </div>
+          </div>
+        `);
+      });
+      container.innerHTML = groupSectionsHtml.join("");
+
+      document.getElementById("selectedStationsCount").textContent =
+        state.selectedStations.size > 0 ? `${state.selectedStations.size} selected` : "All";
+
+      document.querySelectorAll(".station-checkbox").forEach(cb => {
+        cb.addEventListener("change", (e) => {
+          if (e.target.checked) state.selectedStations.add(e.target.value);
+          else state.selectedStations.delete(e.target.value);
+          state.currentPage = 1;
+          renderSelectedStationTags();
+          renderStationCheckboxes();
+          refreshDashboard();
+        });
+      });
+    }
+
+    function renderSelectedStationTags() {
+      const container = document.getElementById("selectedStationTags");
+      if (state.selectedStations.size === 0) {
+        container.classList.add("hidden");
+        container.innerHTML = "";
+        return;
+      }
+      container.classList.remove("hidden");
+      container.innerHTML = `<span class="text-slate-500 font-semibold mr-1">Filtered Stations:</span>` +
+        [...state.selectedStations].map(st => `
+          <span class="inline-flex items-center gap-1 bg-blue-100 text-blue-800 font-mono font-semibold px-2 py-0.5 rounded-lg text-xs">
+            ${st}
+            <button type="button" data-remove-st="${st}" class="hover:text-blue-950 font-bold ml-0.5">&times;</button>
+          </span>
+        `).join("");
+
+      container.querySelectorAll("[data-remove-st]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.selectedStations.delete(btn.getAttribute("data-remove-st"));
+          state.currentPage = 1;
+          renderSelectedStationTags();
+          renderStationCheckboxes();
+          refreshDashboard();
+        });
+      });
+    }
+
+    // =========================================================================
+    // 11. CSV EXPORT FUNCTIONALITY (WITH CONFIGCODE, TARGET & PASS/FAIL)
+    // =========================================================================
+    function exportToCSV() {
+      if (!currentAggregatedRows.length) {
+        showToast("No data available to export CSV!");
+        return;
+      }
+      const headers = [
+        "Step", "Group", "ConfigCode", "LineName", "Station", "Total_Output",
+        "First_Time", "Last_Time", "Effective_Run_Duration_Hours",
+        "Actual_UPH", "Target_UPH", "Delta_UPH", "Delta_Percent", "Target_Status"
+      ];
+      const csvRows = [headers.join(",")];
+
+      currentAggregatedRows.forEach((r, idx) => {
+        const evalText = r.uph === null ? "N/A (1 sample)" : r.isPass ? "Pass" : "Fail";
+        const stepNum = r.flowIndex < 9999 ? r.flowIndex : (idx + 1);
+        const row = [
+          stepNum,
+          `"${r.group}"`,
+          `"${r.config}"`,
+          `"${r.line}"`,
+          `"${r.station}"`,
+          r.output,
+          formatSecondsToTime(r.firstTime),
+          formatSecondsToTime(r.lastTime),
+          r.durationHours.toFixed(4),
+          r.uph !== null ? r.uph.toFixed(2) : "N/A",
+          r.target,
+          r.delta !== null ? r.delta.toFixed(2) : "N/A",
+          r.deltaPct !== null ? `${r.deltaPct.toFixed(1)}%` : "N/A",
+          `"${evalText}"`
+        ];
+        csvRows.push(row.join(","));
+      });
+
+      const blob = new Blob(["\uFEFF" + csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `MES_UPH_Target_${state.uphTarget}_Report.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${a.download} successfully!`);
+    }
+
+    // =========================================================================
+    // 12. REFRESH PIPELINE & EVENT LISTENERS
+    // =========================================================================
+    function refreshDashboard() {
+      const aggregated = aggregateStationMetrics();
+      updateKPIs(aggregated);
+      renderBottleneckTop10(aggregated);
+      renderBlockingAnalysis(aggregated);
+      updateCharts(aggregated);
+      renderTable(aggregated);
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      initializeMetadataFromDataset(true);
+
+      // Bottleneck quick toggle (< 30 pcs / < 5m)
+      document.getElementById("bottleneckExcludeSampleToggle").addEventListener("change", (e) => {
+        state.bottleneckExcludeSample = e.target.checked;
+        refreshDashboard();
+      });
+
+      document.getElementById("blockingExcludeSampleToggle").addEventListener("change", (e) => {
+        state.blockingExcludeSample = e.target.checked;
+        refreshDashboard();
+      });
+
+      // Import Raw File Button & Input
+      const rawFileInput = document.getElementById("rawFileInput");
+      document.getElementById("importFileBtn").addEventListener("click", () => {
+        rawFileInput.value = "";
+        rawFileInput.click();
+      });
+
+      rawFileInput.addEventListener("change", (e) => {
+        if (e.target.files && e.target.files.length > 0) {
+          handleFileUpload(e.target.files[0]);
+        }
+      });
+
+      // Drag & Drop File Support
+      let dragCounter = 0;
+      const dropZoneOverlay = document.getElementById("dropZoneOverlay");
+
+      window.addEventListener("dragenter", (e) => {
+        e.preventDefault();
+        dragCounter++;
+        dropZoneOverlay.classList.remove("hidden");
+      });
+
+      window.addEventListener("dragover", (e) => {
+        e.preventDefault();
+      });
+
+      window.addEventListener("dragleave", (e) => {
+        e.preventDefault();
+        dragCounter--;
+        if (dragCounter <= 0) {
+          dragCounter = 0;
+          dropZoneOverlay.classList.add("hidden");
+        }
+      });
+
+      window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dragCounter = 0;
+        dropZoneOverlay.classList.add("hidden");
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          handleFileUpload(e.dataTransfer.files[0]);
+        }
+      });
+
+      // Target UPH Input & Status Filter
+      document.getElementById("uphTargetInput").addEventListener("input", (e) => {
+        const val = parseFloat(e.target.value);
+        state.uphTarget = (!isNaN(val) && val > 0) ? val : 585;
+        state.currentPage = 1;
+        refreshDashboard();
+      });
+
+      document.getElementById("targetStatusFilter").addEventListener("change", (e) => {
+        state.targetStatusFilter = e.target.value;
+        state.currentPage = 1;
+        refreshDashboard();
+      });
+
+      // ConfigCode Dropdown Toggle & Quick L/R Filters
+      const configBtn = document.getElementById("configDropdownBtn");
+      const configMenu = document.getElementById("configDropdownMenu");
+      configBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        configMenu.classList.toggle("hidden");
+        document.getElementById("lineDropdownMenu").classList.add("hidden");
+        document.getElementById("stationPickerMenu").classList.add("hidden");
+      });
+
+      document.getElementById("configSearchInput").addEventListener("input", (e) => {
+        state.configSearch = e.target.value;
+        renderConfigCheckboxes();
+      });
+
+      document.getElementById("selectAllConfigsBtn").addEventListener("click", () => {
+        state.selectedConfigs = new Set(ALL_CONFIGS);
+        state.currentPage = 1;
+        renderConfigCheckboxes();
+        renderSelectedConfigTags();
+        renderStationCheckboxes();
+        refreshDashboard();
+      });
+
+      document.getElementById("selectLeftConfigsBtn").addEventListener("click", () => {
+        const leftConfigs = ALL_CONFIGS.filter(c => {
+          const u = c.toUpperCase();
+          return u.endsWith("-L") || u.includes("-L-") || u.includes("_L");
+        });
+        if (leftConfigs.length === 0) {
+          showToast("No Left (-L) ConfigCode found in this file!");
+          return;
+        }
+        state.selectedConfigs = new Set(leftConfigs);
+        state.currentPage = 1;
+        renderConfigCheckboxes();
+        renderSelectedConfigTags();
+        renderStationCheckboxes();
+        refreshDashboard();
+      });
+
+      document.getElementById("selectRightConfigsBtn").addEventListener("click", () => {
+        const rightConfigs = ALL_CONFIGS.filter(c => {
+          const u = c.toUpperCase();
+          return u.endsWith("-R") || u.includes("-R-") || u.includes("_R");
+        });
+        if (rightConfigs.length === 0) {
+          showToast("No Right (-R) ConfigCode found in this file!");
+          return;
+        }
+        state.selectedConfigs = new Set(rightConfigs);
+        state.currentPage = 1;
+        renderConfigCheckboxes();
+        renderSelectedConfigTags();
+        renderStationCheckboxes();
+        refreshDashboard();
+      });
+
+      document.getElementById("clearAllConfigsBtn").addEventListener("click", () => {
+        state.selectedConfigs.clear();
+        state.currentPage = 1;
+        renderConfigCheckboxes();
+        renderSelectedConfigTags();
+        renderStationCheckboxes();
+        refreshDashboard();
+      });
+
+      // Line Dropdown Toggle
+      const lineBtn = document.getElementById("lineDropdownBtn");
+      const lineMenu = document.getElementById("lineDropdownMenu");
+      lineBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        lineMenu.classList.toggle("hidden");
+        configMenu.classList.add("hidden");
+        document.getElementById("stationPickerMenu").classList.add("hidden");
+      });
+
+      document.getElementById("selectAllLinesBtn").addEventListener("click", () => {
+        state.selectedLines = new Set(ALL_LINES);
+        state.currentPage = 1;
+        renderLineCheckboxes();
+        renderStationCheckboxes();
+        refreshDashboard();
+      });
+
+      document.getElementById("clearAllLinesBtn").addEventListener("click", () => {
+        state.selectedLines.clear();
+        state.currentPage = 1;
+        renderLineCheckboxes();
+        renderStationCheckboxes();
+        refreshDashboard();
+      });
+
+      // Station Picker Toggle
+      const stationPickerBtn = document.getElementById("toggleStationPickerBtn");
+      const stationPickerMenu = document.getElementById("stationPickerMenu");
+      stationPickerBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        stationPickerMenu.classList.toggle("hidden");
+        configMenu.classList.add("hidden");
+        lineMenu.classList.add("hidden");
+      });
+
+      document.getElementById("clearSelectedStationsBtn").addEventListener("click", () => {
+        state.selectedStations.clear();
+        state.currentPage = 1;
+        renderSelectedStationTags();
+        renderStationCheckboxes();
+        refreshDashboard();
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!document.getElementById("configDropdownWrapper").contains(e.target)) {
+          configMenu.classList.add("hidden");
+        }
+        if (!document.getElementById("lineDropdownWrapper").contains(e.target)) {
+          lineMenu.classList.add("hidden");
+        }
+        if (!document.getElementById("stationDropdownWrapper").contains(e.target)) {
+          stationPickerMenu.classList.add("hidden");
+        }
+      });
+
+      // Station Search Input
+      document.getElementById("stationSearchInput").addEventListener("input", (e) => {
+        state.stationSearch = e.target.value;
+        state.currentPage = 1;
+        refreshDashboard();
+      });
+
+      // Hide Outliers Toggle
+      document.getElementById("hideOutliersToggle").addEventListener("change", (e) => {
+        state.hideOutliers = e.target.checked;
+        state.currentPage = 1;
+        refreshDashboard();
+      });
+
+      // Group by Line + Station Toggle
+      document.getElementById("groupByLineStationToggle").addEventListener("change", (e) => {
+        state.groupByLineStation = e.target.checked;
+        state.currentPage = 1;
+        refreshDashboard();
+      });
+
+      // Output Mode Buttons (Logs vs Unique JobNo)
+      const modeLogsBtn = document.getElementById("modeLogsBtn");
+      const modeUniqueBtn = document.getElementById("modeUniqueBtn");
+
+      modeLogsBtn.addEventListener("click", () => {
+        state.outputMode = "logs";
+        modeLogsBtn.classList.add("bg-white", "text-blue-700", "shadow-xs");
+        modeLogsBtn.classList.remove("text-slate-600");
+        modeUniqueBtn.classList.remove("bg-white", "text-blue-700", "shadow-xs");
+        modeUniqueBtn.classList.add("text-slate-600");
+        refreshDashboard();
+      });
+
+      modeUniqueBtn.addEventListener("click", () => {
+        state.outputMode = "unique";
+        modeUniqueBtn.classList.add("bg-white", "text-blue-700", "shadow-xs");
+        modeUniqueBtn.classList.remove("text-slate-600");
+        modeLogsBtn.classList.remove("bg-white", "text-blue-700", "shadow-xs");
+        modeLogsBtn.classList.add("text-slate-600");
+        refreshDashboard();
+      });
+
+      // Chart Sort Mode
+      document.getElementById("chartSortMode").addEventListener("change", (e) => {
+        state.chartSortMode = e.target.value;
+        updateCharts(currentAggregatedRows);
+      });
+
+      // Table Column Sorting
+      document.querySelectorAll("th[data-sort]").forEach(th => {
+        th.addEventListener("click", () => {
+          const col = th.getAttribute("data-sort");
+          if (state.tableSort.col === col) {
+            state.tableSort.dir = state.tableSort.dir === "asc" ? "desc" : "asc";
+          } else {
+            state.tableSort.col = col;
+            state.tableSort.dir = (col === "config" || col === "line" || col === "station") ? "asc" : "desc";
+          }
+          document.querySelectorAll("th[data-sort] .sort-icon").forEach(ic => {
+            ic.textContent = "⇅";
+            ic.classList.remove("text-blue-600");
+            ic.classList.add("text-slate-400");
+          });
+          const activeIcon = th.querySelector(".sort-icon");
+          activeIcon.textContent = state.tableSort.dir === "asc" ? "↑" : "↓";
+          activeIcon.classList.remove("text-slate-400");
+          activeIcon.classList.add("text-blue-600");
+
+          renderTable(currentAggregatedRows);
+        });
+      });
+
+      // Pagination & Show All Rows
+      document.getElementById("prevPageBtn").addEventListener("click", () => {
+        if (state.currentPage > 1) {
+          state.currentPage--;
+          renderTable(currentAggregatedRows);
+        }
+      });
+
+      document.getElementById("nextPageBtn").addEventListener("click", () => {
+        const totalPages = Math.ceil(currentAggregatedRows.length / state.rowsPerPage);
+        if (state.currentPage < totalPages) {
+          state.currentPage++;
+          renderTable(currentAggregatedRows);
+        }
+      });
+
+      document.getElementById("toggleShowAllRowsBtn").addEventListener("click", (e) => {
+        state.showAllRows = !state.showAllRows;
+        e.target.textContent = state.showAllRows ? "Paginate (25 rows)" : "Show All";
+        renderTable(currentAggregatedRows);
+      });
+
+      // Reset Filters Button
+      document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+        state.uphTarget = 585;
+        state.targetStatusFilter = "all";
+        state.hideOutliers = false;
+        state.bottleneckExcludeSample = false;
+        state.blockingExcludeSample = false;
+        document.getElementById("blockingExcludeSampleToggle").checked = false;
+        state.groupByLineStation = true;
+        state.outputMode = "logs";
+        state.chartSortMode = "flow_order";
+        state.tableSort = { col: "flow", dir: "asc" };
+
+        document.getElementById("uphTargetInput").value = "585";
+        document.getElementById("targetStatusFilter").value = "all";
+        document.getElementById("hideOutliersToggle").checked = false;
+        document.getElementById("bottleneckExcludeSampleToggle").checked = false;
+        document.getElementById("groupByLineStationToggle").checked = true;
+        document.getElementById("chartSortMode").value = "flow_order";
+        modeLogsBtn.click();
+        refreshDashboard();
+        showToast("All filters reset to default (Target = 585)!");
+      });
+
+      // Export CSV Button
+      document.getElementById("exportCsvBtn").addEventListener("click", exportToCSV);
+
+      // Initial render
+      refreshDashboard();
+    });
+  </script>
+</body>
+</html>
